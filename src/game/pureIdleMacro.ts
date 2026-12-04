@@ -134,6 +134,7 @@ export interface PureIdleMacroSummary {
   baseline: PureIdleTerminalSnapshot;
   current: PureIdleTerminalSnapshot;
   ratePerSimulationSecond: PureIdleRateSnapshot;
+  whiteMatrixPerSettledMinute?: number;
   terminalLines: PureIdleLineStatus[];
   minimumEfficiency: number | null;
   limitingReason: string;
@@ -181,6 +182,7 @@ export interface PureIdleMacroSession {
   calibrationRate: PureIdleRateSnapshot;
   /** Latest measured rate used for interpolation and efficiency display. */
   currentRate: PureIdleRateSnapshot;
+  lastWhiteMatrixSettlement?: { perWallSecond: number; perSimulationSecond: number };
   settledWallSeconds: number;
   settledSimulationSeconds: number;
   contractVersion: number;
@@ -440,11 +442,12 @@ function terminalLines(session: PureIdleMacroSession): PureIdleLineStatus[] {
         : "按已锁定统计产率直接结算到终端，不生成库存物品",
     }));
   }
+  const whiteMatrixRate = session.lastWhiteMatrixSettlement?.perSimulationSecond ?? currentRate.whiteMatrixProduced;
   const extrapolatesWhiteMatrix = session.contract.deltas.some((delta) =>
     delta.path[0] === "totalProduced" && delta.path[1] === "universe_matrix") ||
-    currentRate.whiteMatrixProduced > 1e-9;
+    whiteMatrixRate > 1e-9;
   return [
-    line("white-matrix", "白矩阵", session.calibrationRate.whiteMatrixProduced, currentRate.whiteMatrixProduced,
+    line("white-matrix", "白矩阵", session.calibrationRate.whiteMatrixProduced, whiteMatrixRate,
       session.boundaryCorrections, "universe_matrix", extrapolatesWhiteMatrix,
       "白矩阵没有形成可持续供需证书"),
     line("dyson-rockets", "小型运载火箭", session.calibrationRate.rocketsLaunched, currentRate.rocketsLaunched,
@@ -563,6 +566,7 @@ export function summarizePureIdleMacroSession(session: PureIdleMacroSession): Pu
     baseline: session.baseline,
     current: replicationTerminalSnapshot(session),
     ratePerSimulationSecond: session.currentRate,
+    ...(session.lastWhiteMatrixSettlement ? { whiteMatrixPerSettledMinute: session.lastWhiteMatrixSettlement.perWallSecond * 60 } : {}),
     terminalLines: lines,
     minimumEfficiency: minimum,
     limitingReason: limiting,
@@ -1295,9 +1299,31 @@ export function advancePureIdleMacroSession(
   targetWallSeconds: number,
   options: PureIdleMacroOperationOptions = {},
 ): PureIdleMacroSummary {
+  const startWall = session.settledWallSeconds;
+  const startSimulation = session.settledSimulationSeconds;
+  const startProduced = replicationTerminalSnapshot(session).whiteMatrixProduced;
+  advancePureIdleMacroInterval(session, targetWallSeconds, options);
+  const wallSeconds = session.settledWallSeconds - startWall;
+  if (wallSeconds > 1e-9) {
+    const produced = Math.max(0, replicationTerminalSnapshot(session).whiteMatrixProduced - startProduced);
+    const simulationSeconds = session.settledSimulationSeconds - startSimulation;
+    session.lastWhiteMatrixSettlement = {
+      perWallSecond: produced / wallSeconds,
+      perSimulationSecond: simulationSeconds > 1e-9 ? produced / simulationSeconds : 0,
+    };
+  }
+  return summarizePureIdleMacroSession(session);
+}
+
+function advancePureIdleMacroInterval(
+  session: PureIdleMacroSession,
+  targetWallSeconds: number,
+  options: PureIdleMacroOperationOptions,
+): void {
   throwIfMacroInterrupted(options);
   if (session.mode === "replication") {
-    return advanceReplicationSession(session, targetWallSeconds, options);
+    advanceReplicationSession(session, targetWallSeconds, options);
+    return;
   }
   if (session.phase === "failed") {
     throw new Error(session.degradedReason ?? "纯挂机候选已被最终物资守恒门禁拒绝");
@@ -1669,7 +1695,7 @@ export function advancePureIdleMacroSession(
     if (powerBoundaryReached && session.settledWallSeconds + 1e-9 < targetWallSeconds) {
       const recalibration = recalibrateAfterPowerBoundary(session, targetWallSeconds);
       if (recalibration === "productive" && session.settledWallSeconds + 1e-9 < targetWallSeconds) {
-        return advancePureIdleMacroSession(session, targetWallSeconds, options);
+        return advancePureIdleMacroInterval(session, targetWallSeconds, options);
       }
       const remainingWallSeconds = Math.max(0, targetWallSeconds - session.settledWallSeconds);
       if (remainingWallSeconds > 1e-9) {
@@ -1777,7 +1803,6 @@ export function advancePureIdleMacroSession(
       session.nextValidationAtWallSeconds += crossedValidations * PURE_IDLE_MACRO_VALIDATION_WALL_SECONDS;
     }
   }
-  return summarizePureIdleMacroSession(session);
 }
 
 /** Worker path: finish deterministic settlement before transferable serialization. */

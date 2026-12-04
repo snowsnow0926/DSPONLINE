@@ -1609,6 +1609,7 @@ export interface ConstructionAutomationState {
   enabled: boolean;
   /** Opt-in bridge: construction centers may request missing materials from the shared quantum warehouse. */
   quantumSourceEnabled?: boolean;
+  quantumOnlyEnabled?: boolean;
   /** Per-center direct-delivery buffer; never mirrored into a planet tray. */
   quantumMaterialBuffer?: Record<string, Partial<Record<ItemId, number>>>;
   targetStock: Partial<Record<ConstructionAutomationTargetId, number>>;
@@ -1647,6 +1648,7 @@ export interface ConstructionAutomationFleetStep {
 export type ConstructionAutomationStep = ConstructionAutomationRecipeStep | ConstructionAutomationBuildingStep | ConstructionAutomationFleetStep;
 
 export interface ConstructionAutomationJob {
+  quantumOnly?: boolean;
   constructionId: ConstructionAutomationTargetId;
   steps: ConstructionAutomationStep[];
   stepIndex: number;

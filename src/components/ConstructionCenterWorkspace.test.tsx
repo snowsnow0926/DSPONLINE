@@ -23,7 +23,7 @@ function state(): GameState {
 }
 function render(game: GameState) {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  act(() => root!.render(<AppLocaleProvider><ConstructionCenterWorkspace open game={game} constructionReadModel={createWebFactoryConstructionWorkspaceReadModel(game)} onClose={() => {}} onEnabledChange={() => {}} onQuantumSourceChange={() => {}} onTargetChange={() => {}} onBatchTargetChange={() => {}} /></AppLocaleProvider>));
+  act(() => root!.render(<AppLocaleProvider><ConstructionCenterWorkspace open game={game} constructionReadModel={createWebFactoryConstructionWorkspaceReadModel(game)} onClose={() => {}} onEnabledChange={() => {}} onQuantumSourceChange={() => {}} onQuantumOnlyChange={() => {}} onTargetChange={() => {}} onBatchTargetChange={() => {}} /></AppLocaleProvider>));
   return host;
 }
 

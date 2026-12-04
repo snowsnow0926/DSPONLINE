@@ -2688,6 +2688,64 @@ test("construction dock hides locked equipment until its technology is completed
   await expect(page.getByTitle("部署太阳能板")).toBeVisible();
 });
 
+test("resource shortcut switches the save mode and canvas wheel zoom is a device preference", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await freshGame(page);
+  const canvas = page.locator(".react-flow__pane");
+  const viewport = page.locator(".react-flow__viewport");
+  const transform = () => viewport.evaluate((element) => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+    return { zoom: matrix.a, y: matrix.f };
+  });
+  const bounds = (await canvas.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width * 0.72, bounds.y + bounds.height * 0.54);
+  const initial = await transform();
+  await page.mouse.wheel(0, 140);
+  await expect.poll(async () => (await transform()).y).not.toBe(initial.y);
+  expect((await transform()).zoom).toBe(initial.zoom);
+  await page.keyboard.down("Control");
+  try {
+    await page.mouse.wheel(0, -170);
+    await expect.poll(async () => (await transform()).zoom).toBeGreaterThan(initial.zoom);
+  } finally {
+    await page.keyboard.up("Control");
+  }
+
+  const openSettings = async () => {
+    await page.getByLabel("打开设置").click();
+    const operations = page.getByRole("dialog", { name: "运营中心" });
+    await operations.locator(".operations-tabs").getByRole("tab", { name: "设置" }).click();
+    return operations;
+  };
+  const operations = await openSettings();
+  const resource = operations.getByRole("button", { name: /无限资源.*已关闭/ });
+  await resource.click();
+  const resources = operations.getByRole("region", { name: "星区与资源" });
+  await expect(resources.getByRole("button", { name: "有限矿脉" })).toHaveAttribute("aria-pressed", "true");
+  const infinite = resources.getByRole("button", { name: "无限矿脉" });
+  await infinite.click();
+  await page.getByRole("button", { name: "确认切换", exact: true }).click();
+  await expect(infinite).toHaveAttribute("aria-pressed", "true");
+  await expect(operations.getByRole("button", { name: /无限资源.*已开启/ })).toBeVisible();
+
+  await selectSettingsCategory(operations, "交互与控制", "interaction");
+  const wheelSetting = operations.getByRole("checkbox", { name: /滚轮缩放画布/ });
+  await expect(wheelSetting).not.toBeChecked();
+  await operations.getByText("滚轮缩放画布", { exact: true }).click();
+  await expect(wheelSetting).toBeChecked();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("dsp-idle-network.ui.canvas-wheel-zoom.v1"))).toBe("true");
+  await operations.getByLabel("关闭运营中心").click();
+  await page.mouse.move(bounds.x + bounds.width * 0.72, bounds.y + bounds.height * 0.48);
+  const enabled = await transform();
+  await page.mouse.wheel(0, 170);
+  await expect.poll(async () => (await transform()).zoom).toBeLessThan(enabled.zoom);
+
+  await page.reload();
+  const reopened = await openSettings();
+  await selectSettingsCategory(reopened, "交互与控制", "interaction");
+  await expect(reopened.getByRole("checkbox", { name: /滚轮缩放画布/ })).toBeChecked();
+});
+
 test("workspace hierarchy filters construction, collapses rails and adapts detail level", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await freshGame(page);
@@ -2696,8 +2754,15 @@ test("workspace hierarchy filters construction, collapses rails and adapts detai
 
   const category = page.getByLabel("施工托盘分类");
   await expect(category).toHaveValue("all");
+  const storageCount = await page.getByTitle("部署小型储物仓").count();
   await category.selectOption("power");
   await expect(page.getByTitle("部署风力涡轮机")).toBeVisible();
+  await expect(page.getByTitle("部署电弧熔炉")).toHaveCount(0);
+  await category.selectOption("production");
+  await expect(page.getByTitle("部署电弧熔炉")).toBeVisible();
+  await expect(page.getByTitle("部署小型储物仓")).toHaveCount(0);
+  await category.selectOption("storage");
+  await expect(page.getByTitle("部署小型储物仓")).toHaveCount(storageCount);
   await expect(page.getByTitle("部署电弧熔炉")).toHaveCount(0);
   await category.selectOption("all");
 

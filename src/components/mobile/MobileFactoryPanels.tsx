@@ -38,6 +38,8 @@ import {
   getBeltTier,
   getBuilding,
   getConstructionCatalogIds,
+  CONSTRUCTION_CATEGORY_LABELS,
+  type ConstructionCategory,
   getConstructionDefinition,
   getExtractorBuildingId,
   getItem,
@@ -104,10 +106,10 @@ import { StableTextInput } from "../CompositionSafeInput";
 export type MobileCanvasMode = "browse" | "place" | "connect" | "select" | "layout" | "region";
 
 type BuildMode = "deploy" | "craft" | "fleet" | "discard";
-type BuildCategory = "all" | "recent" | "power" | "production" | "logistics" | "dyson";
+type BuildCategory = "all" | "recent" | ConstructionCategory;
 
 const BUILD_MODE_LABELS: Record<BuildMode, string> = { deploy: "部署", craft: "制造", fleet: "载具", discard: "删除" };
-const BUILD_CATEGORY_LABELS: Record<BuildCategory, string> = { all: "全部", recent: "最近", power: "能源", production: "生产", logistics: "物流", dyson: "戴森" };
+const BUILD_CATEGORY_LABELS: Record<BuildCategory, string> = { all: "全部", recent: "最近", ...CONSTRUCTION_CATEGORY_LABELS };
 const PLACEMENT_COUNTS: PlacementCount[] = [1, 2, 5, 10];
 const MOBILE_RECENT_BUILD_KEY = "dsp-idle-network.mobile-recent-construction.v1";
 
@@ -198,7 +200,7 @@ export function MobileBuildSheet({ game, snap, placement, beltTier, beltTierMode
           placeholder={mode === "fleet" ? "搜索载具" : "搜索建筑或设备"}
           aria-label="搜索建造项目"
         /></label>
-        {mode !== "fleet" ? <nav aria-label="建造分类">{(Object.keys(BUILD_CATEGORY_LABELS) as BuildCategory[]).map((id) => <button className={category === id ? "active" : ""} type="button" key={id} onClick={() => setCategory(id)}>{BUILD_CATEGORY_LABELS[id]}</button>)}</nav> : null}
+        {mode !== "fleet" ? <nav aria-label="建造分类">{(Object.keys(BUILD_CATEGORY_LABELS) as BuildCategory[]).map((id) => <button className={category === id ? "active" : ""} type="button" aria-pressed={category === id} key={id} onClick={() => setCategory(id)}>{BUILD_CATEGORY_LABELS[id]}</button>)}</nav> : null}
       </div>
       {mode === "fleet" ? <div className="mobile-build-grid mobile-build-grid--fleet">
         {PORTABLE_FLEET_ITEM_IDS.filter((itemId) => !query.trim() || `${getItem(itemId).name} ${itemId}`.toLocaleLowerCase("zh-CN").includes(query.trim().toLocaleLowerCase("zh-CN"))).map((itemId: PortableFleetItemId) => {

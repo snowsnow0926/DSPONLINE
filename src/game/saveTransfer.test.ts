@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createInitialState } from "./engine";
 import { computeSaveStateChecksum } from "./saveEnvelopeIntegrity";
 import {
@@ -11,6 +11,29 @@ import {
 import { inspectSave, parseTrustedWorkerEnvelope, prepareSaveStateForBackground } from "./storage";
 
 describe("transferable save serialization", () => {
+  it("produces cross-device v2 checksums on engines that stringify lone surrogates literally", async () => {
+    const currentStringify = JSON.stringify;
+    const state = { nickname: "磁石🚀\ud800", escaped: "\\ud800", "\udfff": "key" };
+    const options = { formatVersion: 2, kind: "snapshot", savedAt: 1, mode: "normal", slot: 2, reason: "保存\udfff" } as const;
+    const expected = serializeSaveEnvelopeToTransfer(state, options);
+    vi.resetModules();
+    const legacyStringify = vi.spyOn(JSON, "stringify").mockImplementation((...args: Parameters<typeof JSON.stringify>) =>
+      currentStringify(...args)?.replace(/\\(?:\\|u(d[89ab][\da-f]{2}|d[c-f][\da-f]{2}))/gi,
+        (escape, hex: string | undefined) => hex ? String.fromCharCode(Number.parseInt(hex, 16)) : escape));
+    try {
+      const { serializeSaveEnvelopeToTransfer: legacySerialize } = await import("./saveTransfer");
+      const { computeSaveStateChecksum: legacyChecksum } = await import("./saveEnvelopeIntegrity");
+      const transferred = legacySerialize(state, options);
+      expect(legacyChecksum(2, state)).toBe(expected.stateChecksum);
+      expect(transferred.stateChecksum).toBe(expected.stateChecksum);
+      expect(new Uint8Array(transferred.bytes)).toEqual(new Uint8Array(expected.bytes));
+      expect(JSON.parse(decodeVerifiedSaveTransfer(transferred.bytes, transferred))).toMatchObject({ state, reason: options.reason });
+    } finally {
+      legacyStringify.mockRestore();
+      vi.resetModules();
+    }
+  });
+
   it("rewraps a verified primary as exact fresh snapshot bytes without changing state JSON", () => {
     for (const mode of ["normal", "speedrun"] as const) {
       const state = { version: 47, mode, data: { text: '磁石🚀\ud800\n\\\"checksum\\\":\\\"abcdef00\\\"}', empty: {}, list: [] } };

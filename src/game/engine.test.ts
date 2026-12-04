@@ -2964,6 +2964,31 @@ describe("factory simulation", () => {
     expect(state.dysonSphere.structurePoints).toBe(1);
   });
 
+  it("keeps launching and charging for rockets when all eight planned shell layers are full", () => {
+    let state = createInitialState();
+    state.research.completedTechIds.push("dyson_sphere_program", "dyson_shell", "vertical_launching_silo");
+    for (let index = 0; index < 8; index++) state = createStandardDysonLayer(state, "helios");
+    const structure = getDysonPlanTotals(state.dysonPlans.helios).plannedStructure;
+    state.dysonPlans.helios.structurePoints = structure;
+    state.dysonSphere.structurePoints = structure;
+    state.dysonSphere.totalRocketsLaunched = structure;
+    state = advanceSimulation(state, 0.25);
+    const capacity = getDysonPlanTotals(state.dysonPlans.helios).sailCapacity;
+    state.dysonPlans.helios.shellSails = capacity;
+    state.dysonSphere.shellSails = capacity;
+    state.construction.wind_turbine = 60;
+    state.construction.vertical_launching_silo = 1;
+    state = placeBuilding(state, "wind_turbine", { x: 0, y: 200 }, 60);
+    state = placeBuilding(state, "vertical_launching_silo", { x: 600, y: 0 });
+    const silo = state.entities.find((entity) => entity.buildingId === "vertical_launching_silo")!;
+    silo.inputs.small_carrier_rocket = 2;
+    const result = advanceSimulation(state, 12);
+    expect(result.entities.find((entity) => entity.id === silo.id)?.inputs.small_carrier_rocket).toBe(0);
+    expect(result.dysonSphere.totalRocketsLaunched - state.dysonSphere.totalRocketsLaunched).toBe(2);
+    expect(result.dysonEngineering.launchEnergySpentMj - state.dysonEngineering.launchEnergySpentMj).toBe(2 * DYSON_ROCKET_LAUNCH_ENERGY_MJ);
+    expect(getDysonPlanTotals(result.dysonPlans.helios)).toMatchObject({ layerCount: 8, sailCapacity: capacity, absorbedSails: capacity });
+  });
+
   it("caps shell absorption at completed planned capacity and removes dependent geometry with a node", () => {
     let state = createInitialState();
     state.research.completedTechIds.push("dyson_sphere_program", "dyson_shell");

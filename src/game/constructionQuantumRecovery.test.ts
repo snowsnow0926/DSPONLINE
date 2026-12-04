@@ -5,8 +5,9 @@ import {
   advancePersistentSimulationRuntime, advanceSimulationSession, completeSimulationAdvanceSession,
   createPersistentSimulationRuntime, createPlayerInitialState, createSimulationAdvanceSession,
   getConstructionAutomationStatus, getConstructionQuantumDeliveryStatus, setConstructionAutomationTarget,
+  setConstructionAutomationQuantumOnly, setConstructionAutomationQuantumSourceEnabled,
 } from "./engine";
-import { exportGame, migrateGame } from "./storage";
+import { exportGame, inspectSave, migrateGame, serializeEnvelope } from "./storage";
 import type { GameState, ItemId } from "./types";
 
 const direct = { iron_ingot: "4", stone_brick: "2", circuit_board: "4", magnetic_coil: "2" };
@@ -32,6 +33,67 @@ function run(state: GameState, seconds = 30) {
 }
 
 describe("construction quantum recovery in the persistent Web runtime", () => {
+  it("resumes the large titanium-alloy target when finished materials arrive during play", () => {
+    const source = factory({});
+    const target = "quantum_chemical_plant";
+    const ingredients = CONSTRUCTION.find((definition) => definition.buildingId === target)!.costs;
+    source.construction[target] = 115_000;
+    source.constructionAutomation.targetStock = { [target]: 100_000_000 };
+    const runtime = createPersistentSimulationRuntime(source);
+    advancePersistentSimulationRuntime(runtime, 10, 10);
+    expect(runtime.state.construction[target]).toBe(115_000);
+    expect(getConstructionAutomationStatus(runtime.state, "entity_1").missingItemId).toBeDefined();
+    for (const { itemId, amount } of ingredients) runtime.state.quantumLogisticsNetwork.inventory[itemId] = String(amount * 3);
+    for (let second = 0; second < 30; second++) advancePersistentSimulationRuntime(runtime, 1, 1);
+    expect(runtime.state.construction[target]).toBe(115_003);
+    expect(getConstructionAutomationStatus(runtime.state, "entity_1").missingItemId).toBeDefined();
+  });
+
+  it("uses the warehouse exclusively and restores the previous tray path across reload", () => {
+    const source = setConstructionAutomationQuantumSourceEnabled(factory(direct), false);
+    const exclusive = setConstructionAutomationQuantumOnly(source, true);
+    expect(getConstructionAutomationStatus(exclusive, "entity_1").stage).toBe("等待量子配送");
+    const waiting = run(structuredClone(exclusive), 4);
+    expect(waiting.construction.arc_smelter).toBe(0);
+    expect(waiting.quantumLogisticsNetwork.inventory).toEqual(direct);
+    const built = run(structuredClone(exclusive));
+    expect(built.construction.arc_smelter).toBe(1);
+    expect(Object.values(built.quantumLogisticsNetwork.inventory)).toEqual(Object.values(direct).map(() => "0"));
+    expect(built.tray).toEqual({});
+
+    const blocked = structuredClone(exclusive);
+    blocked.quantumLogisticsNetwork.inventory = { ...direct, iron_ingot: "1" };
+    blocked.tray = { iron_ingot: 4, stone_brick: 2, circuit_board: 4, magnetic_coil: 2 };
+    blocked.planetTrays.home = blocked.tray;
+    const after = run(blocked);
+    expect(after.construction.arc_smelter).toBe(0);
+    expect(after.tray).toMatchObject({ iron_ingot: 4, stone_brick: 2, circuit_board: 4, magnetic_coil: 2 });
+    expect(getConstructionAutomationStatus(after, "entity_1")).toMatchObject({ stage: "量子仓库缺料", missingAmount: expect.any(Number) });
+    const reloaded = inspectSave(serializeEnvelope(after)).state!;
+    expect(reloaded.constructionAutomation.quantumOnlyEnabled).toBe(true);
+    const restored = run(setConstructionAutomationQuantumOnly(reloaded, false));
+    expect(restored.construction.arc_smelter).toBe(1);
+    expect(restored.tray.iron_ingot).toBe(0);
+  });
+
+  it("finishes an in-progress tray batch after switching to the warehouse and saving", () => {
+    const source = setConstructionAutomationQuantumSourceEnabled(factory({}), false);
+    source.tray = { iron_ingot: 8, stone_brick: 4, circuit_board: 8, magnetic_coil: 4 };
+    source.planetTrays.home = source.tray;
+    source.constructionAutomation.targetStock.arc_smelter = 2;
+    source.entities[0].machineCount = 1;
+    const underway = createSimulationAdvanceSession(source, 0.5);
+    advanceSimulationSession(underway, 20);
+    const before = completeSimulationAdvanceSession(underway);
+    expect(before.constructionAutomation.jobs.entity_1.elapsedSeconds).toBeGreaterThan(0);
+    const exclusive = setConstructionAutomationQuantumOnly(before, true);
+    const reloaded = inspectSave(serializeEnvelope(exclusive)).state!;
+    expect(reloaded.constructionAutomation.jobs.entity_1.quantumOnly).toBe(false);
+    const after = run(reloaded);
+    expect(after.construction.arc_smelter).toBe(1);
+    expect(after.tray.iron_ingot).toBe(4);
+  });
+
   it("distinguishes warehouse stock, missing infrastructure, and actual delivery receipts", () => {
     const s = factory({ water: "1000000", hydrogen: "1000000" });
     s.constructionAutomation.targetStock = { geothermal_power_station: 1 }; s.construction.geothermal_power_station = 0;

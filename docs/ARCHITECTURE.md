@@ -1,5 +1,11 @@
 # 系统架构
 
+## 2026-12-04 存档传输与建筑制造候选
+
+旧 JavaScript 内核可能将不成对的 UTF-16 代理码元直接写进 JSON。存档在计算 v2 校验值及编码为 UTF-8 前转义这些码元。能正确转义的内核走原有快速路径。载入与受控救援共同使用该校验口径。
+
+建筑制造的量子独占模式作为可选字段进入 v47 存档。工单在模式切换时保留创建时取料规则，仓库经共享配送写入中心缓存后才允许扣入工单。真实仓库余额、配送缓存和在制预留按现有边界独立结算。
+
 ## 浏览器运行时兼容
 
 `src/compat/runtime.ts` 统一接入 structuredClone、Array.prototype.at 和 Object.hasOwn 的能力检查，通过固定版本 `core-js-pure` 补齐缺失方法。已有原生函数保留其身份。主界面和共享模块接入该入口，全部 16 个 Worker 的首个模块导入也接入相同入口，三斜线类型引用置于导入之前。对象图复制、ArrayBuffer transfer 分离及失败原子性、数组相对索引和自有属性检查均有回归验证。[对象复制验证](./reviews/2026-11-13-android-structured-clone-compatibility.md)及[Worker 后续兼容修复](./reviews/2026-11-14-android-worker-runtime-compatibility.md)。

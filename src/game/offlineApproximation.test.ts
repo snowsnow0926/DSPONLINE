@@ -39,6 +39,40 @@ function stableEmptyState() {
   return state;
 }
 
+it.each([32, 36])("settles a 316-second short factory exactly across a %i-second fuel boundary", async (fuelSeconds) => {
+  const source = stableEmptyState();
+  const base = {
+    planetId: "home", position: { x: 0, y: 0 }, interactionLocked: false,
+    machineCount: 1, minerCount: 0, progress: 0, routingCursor: 0, utilization: 0, productionRate: 0,
+  } as const;
+  source.entities = [
+    { ...base, id: "smelter", kind: "machine", buildingId: "arc_smelter", recipeId: "iron_ingot", inputs: { iron_ore: 500 }, outputs: {} },
+    { ...base, id: "coal-plant", kind: "power", buildingId: "thermal_power_plant", fuelItemId: "coal", inputs: {}, outputs: {}, fuelRemainingMj: fuelSeconds * 0.36 / 0.8 },
+  ];
+  const before = hashGameState(source);
+  const expected = advanceSimulationBudget(source, 316, 316);
+  expect(expected.totalProduced.iron_ingot).toBe(fuelSeconds);
+  const fast = runFastOfflineSettlement(source, 316);
+  const phases: string[] = [];
+  const worker = await runFastOfflineSettlementAsync(source, 316, { onPhase: (phase) => phases.push(phase) });
+  expect(phases).toContain("bounded-exact");
+  for (const result of [fast, worker]) {
+    expect(result.status).toBe("bounded-exact");
+    if (result.status !== "bounded-exact") throw Error("Expected a complete exact result");
+    expect(result.state.elapsedSeconds).toBe(316);
+    expect(result.state.totalProduced).toEqual(expected.totalProduced);
+    expect(result.state.entities.map(({ inputs, outputs, fuelRemainingMj }) => ({ inputs, outputs, fuelRemainingMj }))).toEqual(
+      expected.entities.map(({ inputs, outputs, fuelRemainingMj }) => ({ inputs, outputs, fuelRemainingMj })),
+    );
+  }
+  if (fast.status === "bounded-exact" && worker.status === "bounded-exact") {
+    expect(hashGameState(fast.state)).toBe(hashGameState(worker.state));
+  }
+  expect(hashGameState(source)).toBe(before);
+  const long = runFastOfflineSettlement(source, 3_600);
+  expect(long.status).not.toBe("bounded-exact");
+});
+
 function timeWarpPowerFixture(
   power: "fuel" | "storage" | "renewable" | "low-power",
   fuelSimulationSeconds = 1,

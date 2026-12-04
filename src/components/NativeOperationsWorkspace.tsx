@@ -64,6 +64,8 @@ export interface NativeOperationsWorkspaceProps {
   fontScale: 0.8 | 1 | 1.25 | 1.5 | 2;
   factoryAlertsEnabled: boolean;
   canvasDetailPreference: CanvasDetailPreference;
+  canvasWheelZoom?: boolean;
+  onCanvasWheelZoomChange?: (enabled: boolean) => void;
   connectionPointSize: ConnectionPointSize;
   connectionHitArea: ConnectionHitArea;
   defaultBeltLanes: number;
@@ -467,6 +469,7 @@ export function NativeOperationsWorkspace(props: NativeOperationsWorkspaceProps)
         <label>连接点尺寸<select value={props.connectionPointSize} onChange={(event) => props.onConnectionPointSizeChange(event.target.value as ConnectionPointSize)}><option value="default">标准</option><option value="large25">放大 25%</option><option value="large50">放大 50%</option></select></label>
         <label>连接命中区<select value={props.connectionHitArea} onChange={(event) => props.onConnectionHitAreaChange(event.target.value as ConnectionHitArea)}><option value="auto">自动</option><option value="standard">标准</option><option value="large">大</option><option value="huge">超大</option></select></label>
         <label>默认传送带并联数<select value={props.defaultBeltLanes} onChange={(event) => props.onDefaultBeltLanesChange(Number(event.target.value))}>{[1, 2, 3, 4].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        {props.onCanvasWheelZoomChange ? <label><input type="checkbox" checked={props.canvasWheelZoom ?? false} onChange={(event) => props.onCanvasWheelZoomChange?.(event.target.checked)} />{props.locale === "en" ? "Zoom canvas with mouse wheel" : "滚轮缩放画布"}</label> : null}
         <p><strong>明确不可用：</strong>资源模式、难度、能量模式、自动存档规则、MOD 注册/启用/移除。</p>
       </section> : null}
       {tab === "performance" ? <section className="settings-section">

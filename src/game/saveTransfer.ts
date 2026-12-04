@@ -1,4 +1,4 @@
-import { measureSaveStateJson } from "./saveEnvelopeIntegrity";
+import { measureSaveStateJson, stringifySaveJson } from "./saveEnvelopeIntegrity";
 import type { SaveMode } from "./types";
 import { computeSavePayloadTextChecksum } from "./payloadTextChecksum";
 export { computeSavePayloadTextChecksum } from "./payloadTextChecksum";
@@ -29,7 +29,7 @@ function saveEnvelopePrefix(options: SaveTransferOptions): string {
   return [
     `{"formatVersion":${JSON.stringify(options.formatVersion)}`,
     `,"kind":${JSON.stringify(options.kind)}`,
-    options.reason ? `,"reason":${JSON.stringify(options.reason)}` : "",
+    options.reason ? `,"reason":${stringifySaveJson(options.reason)}` : "",
     `,"savedAt":${JSON.stringify(options.savedAt)}`,
     `,"mode":${JSON.stringify(options.mode)}`,
     `,"slot":${JSON.stringify(options.slot)}`,
@@ -92,7 +92,7 @@ export function computeSavePayloadChecksum(bytes: ArrayBuffer | ArrayBufferView)
  * parses its own output back into another 20+ MB object.
  */
 export function serializeSaveEnvelopeToTransfer(state: unknown, options: SaveTransferOptions): SerializedSaveTransfer {
-  const stateJson = JSON.stringify(state);
+  const stateJson = stringifySaveJson(state);
   if (typeof stateJson !== "string") throw new Error("存档状态无法序列化");
   const { stateChecksum, byteLength: stateByteLength } = measureSaveStateJson(options.formatVersion, stateJson);
   const prefix = saveEnvelopePrefix(options);

@@ -825,12 +825,20 @@ export const CONSTRUCTION: ConstructionDefinition[] = [
  */
 const CORE_CONSTRUCTION_IDS: readonly ConstructionId[] = CONSTRUCTION.map((definition) => definition.buildingId);
 
-export type ConstructionCategory = "power" | "production" | "logistics" | "dyson";
+export const CONSTRUCTION_CATEGORY_LABELS = {
+  power: "电力", extraction: "采集", logistics: "物流",
+  production: "生产", storage: "仓储", research: "科研", dyson: "戴森工程",
+} as const;
+
+export type ConstructionCategory = keyof typeof CONSTRUCTION_CATEGORY_LABELS;
 
 const CORE_CONSTRUCTION_CATEGORY_IDS: Record<ConstructionCategory, ReadonlySet<ConstructionId>> = {
   power: new Set(["wind_turbine", "solar_panel", "geothermal_power_station", "thermal_power_plant", "mini_fusion_power_plant", "artificial_star", "accumulator", "energy_exchanger"]),
-  production: new Set(["mining_machine", "arc_smelter", "plane_smelter", "assembling_machine_mk1", "assembling_machine_mk2", "assembling_machine_mk3", "spray_coater", "matrix_lab", "oil_extractor", "oil_refinery", "water_pump", "chemical_plant", "quantum_chemical_plant", "fractionator", "miniature_particle_collider", "construction_center"]),
-  logistics: new Set(["conveyor_belt_mk1", "conveyor_belt_mk2", "conveyor_belt_mk3", "storage_mk1", "material_delivery_hub", "orbital_cargo_terminal", "splitter_4way", "storage_tank", "planetary_logistics_station", "interstellar_logistics_station", "space_station_construction_launcher", "orbital_collector"]),
+  extraction: new Set(["mining_machine", "oil_extractor", "water_pump", "orbital_collector"]),
+  logistics: new Set(["conveyor_belt_mk1", "conveyor_belt_mk2", "conveyor_belt_mk3", "material_delivery_hub", "orbital_cargo_terminal", "splitter_4way", "planetary_logistics_station", "interstellar_logistics_station", "space_station_construction_launcher"]),
+  production: new Set(["arc_smelter", "plane_smelter", "assembling_machine_mk1", "assembling_machine_mk2", "assembling_machine_mk3", "spray_coater", "oil_refinery", "chemical_plant", "quantum_chemical_plant", "fractionator", "miniature_particle_collider", "construction_center"]),
+  storage: new Set(["storage_mk1", "storage_tank"]),
+  research: new Set(["matrix_lab"]),
   dyson: new Set(["em_rail_ejector", "vertical_launching_silo", "ray_receiver", "galactic_material_exporter", "micro_black_hole_connector", "time_warp_device"]),
 };
 
@@ -871,13 +879,15 @@ export function isConstructionDeployable(id: ConstructionId): boolean {
  */
 export function isConstructionInCategory(id: ConstructionId, category: ConstructionCategory): boolean {
   if (CORE_CONSTRUCTION_CATEGORY_IDS[category].has(id)) return true;
+  if (CORE_CONSTRUCTION_IDS.includes(id)) return false;
   if (isConveyorBeltId(id)) return category === "logistics";
   const building = BUILDINGS[id as BuildingId];
   if (!building) return false;
   if (category === "power") return building.kind === "power";
-  if (category === "production") return building.kind === "machine" || building.kind === "miner";
-  if (category === "logistics") return building.kind === "storage" || building.kind === "splitter" || building.kind === "station";
-  return false;
+  if (category === "extraction") return building.kind === "miner";
+  if (category === "logistics") return building.kind === "splitter" || building.kind === "station";
+  if (category === "storage") return building.kind === "storage";
+  return category === "production" && building.kind === "machine";
 }
 
 export const TECHNOLOGIES: Record<TechId, TechnologyDefinition> = {

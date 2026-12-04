@@ -1607,6 +1607,9 @@ function* migrateGameSteps(value: unknown, contentPackRegistry: ContentPackRegis
     ...(saved.version >= 47 && saved.constructionAutomation?.quantumSourceEnabled === true
       ? { quantumSourceEnabled: true }
       : {}),
+    ...(saved.version >= 47 && saved.constructionAutomation?.quantumOnlyEnabled === true
+      ? { quantumOnlyEnabled: true }
+      : {}),
     ...(quantumMaterialBuffer ? { quantumMaterialBuffer } : {}),
     targetStock: Object.fromEntries(Object.entries(saved.version >= 26 ? saved.constructionAutomation?.targetStock ?? {} : {}).flatMap(([constructionId, amount]) =>
       validConstructionAutomationTargetId(constructionId)
@@ -1651,6 +1654,7 @@ function* migrateGameSteps(value: unknown, contentPackRegistry: ContentPackRegis
         stepIndex: Math.min(steps.length - 1, nonNegativeInteger(rawJob.stepIndex)),
         elapsedSeconds: nonNegativeNumber(rawJob.elapsedSeconds),
         inventory: saved.version >= 33 ? constructionAutomationInventoryRecord(rawJob.inventory) : {},
+        ...(saved.version >= 47 && typeof rawJob.quantumOnly === "boolean" ? { quantumOnly: rawJob.quantumOnly } : {}),
         recipeDecisions: saved.version >= 36 && Array.isArray(rawJob.recipeDecisions)
           ? rawJob.recipeDecisions.flatMap((decision: Record<string, any>) =>
             typeof decision?.itemId === "string" && decision.itemId in ITEMS && typeof decision.recipeId === "string" && getRecipe(decision.recipeId as RecipeId)

@@ -393,7 +393,7 @@ self.onmessage = async (event: MessageEvent<OfflineSimulationWorkerRequest>) => 
           currentPhase = phase === "calibrating" ? "calibrating"
             : phase === "macro" ? "macro"
               : phase === "validating" ? "validating"
-                : "conservative";
+                : phase === "bounded-exact" ? "bounded-exact" : "conservative";
           postProgress(0, request.seconds, { algorithmVersion: FAST_OFFLINE_ALGORITHM_VERSION });
         },
         onProgress: (completedSeconds, totalSeconds) => {

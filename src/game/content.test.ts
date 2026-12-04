@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { CONSTRUCTION, RECIPES, TECHNOLOGIES, getBuilding, validateContentCatalog } from "./content";
+import { CONSTRUCTION, CONSTRUCTION_CATEGORY_LABELS, RECIPES, TECHNOLOGIES, getBuilding, getConstructionCatalogIds, isConstructionDeployable, isConstructionInCategory, validateContentCatalog, type ConstructionCategory } from "./content";
 import { createInitialState } from "./engine";
 import { getRecipeRates } from "./recipeGraph";
 
 describe("content catalog", () => {
+  it("assigns every deployable construction entry to exactly one functional category", () => {
+    const categories = Object.keys(CONSTRUCTION_CATEGORY_LABELS) as ConstructionCategory[];
+    for (const id of getConstructionCatalogIds().filter(isConstructionDeployable)) {
+      expect(categories.filter((category) => isConstructionInCategory(id, category)), id).toHaveLength(1);
+    }
+    expect(isConstructionInCategory("orbital_collector", "extraction")).toBe(true);
+    expect(isConstructionInCategory("storage_tank", "storage")).toBe(true);
+    expect(isConstructionInCategory("matrix_lab", "research")).toBe(true);
+    expect(isConstructionInCategory("vertical_launching_silo", "dyson")).toBe(true);
+  });
+
   it("keeps every non-black-fog content reference internally valid", () => {
     const audit = validateContentCatalog();
     expect(audit.valid).toBe(true);

@@ -206,6 +206,7 @@ import {
   setBeltStackSize,
   setConstructionAutomationEnabled,
   setConstructionAutomationQuantumSourceEnabled,
+  setConstructionAutomationQuantumOnly,
   setConstructionAutomationTarget,
   setConstructionAutomationTargetsForBuildings,
   setActivePlanet,
@@ -972,7 +973,7 @@ import {
   setCanvasPointerEdgeVelocity,
   stopCanvasPointerMotion as stopCanvasPointerMotionSession,
 } from "./hooks/canvasPointerMotion";
-import { readBlueprintAllowOverlapPreference, readCanvasDetailPreference, readCanvasInteractionDetailPreference, readCanvasOverlapPreference, readConnectExpandAllPreference, readConnectionHitArea, readConnectionPointSize, readDefaultBeltLanesPreference, readFactoryAlertsPreference, readFontScalePreference, readFullRealtimeSimulationPreference, readLargeSaveAutosaveThrottlePreference, readMemoryAutoPauseEnabledPreference, readMemoryAutoPauseThresholdPreference, readShowItemHoverPreference, readShowRunLogPreference, readThemePreference, readAllowEditsDuringSavePreference, writeBlueprintAllowOverlapPreference, writeCanvasDetailPreference, writeCanvasInteractionDetailPreference, writeCanvasOverlapPreference, writeConnectExpandAllPreference, writeConnectionHitArea, writeConnectionPointSize, writeDefaultBeltLanesPreference, writeFactoryAlertsPreference, writeFontScalePreference, writeFullRealtimeSimulationPreference, writeLargeSaveAutosaveThrottlePreference, writeMemoryAutoPauseEnabledPreference, writeMemoryAutoPauseThresholdPreference, writeShowItemHoverPreference, writeShowRunLogPreference, writeThemePreference, writeAllowEditsDuringSavePreference, type ConnectionHitArea, type ConnectionPointSize } from "./game/uiPreferences";
+import { readBlueprintAllowOverlapPreference, readCanvasDetailPreference, readCanvasInteractionDetailPreference, readCanvasOverlapPreference, readCanvasWheelZoomPreference, readConnectExpandAllPreference, readConnectionHitArea, readConnectionPointSize, readDefaultBeltLanesPreference, readFactoryAlertsPreference, readFontScalePreference, readFullRealtimeSimulationPreference, readLargeSaveAutosaveThrottlePreference, readMemoryAutoPauseEnabledPreference, readMemoryAutoPauseThresholdPreference, readShowItemHoverPreference, readShowRunLogPreference, readThemePreference, readAllowEditsDuringSavePreference, writeBlueprintAllowOverlapPreference, writeCanvasDetailPreference, writeCanvasInteractionDetailPreference, writeCanvasOverlapPreference, writeCanvasWheelZoomPreference, writeConnectExpandAllPreference, writeConnectionHitArea, writeConnectionPointSize, writeDefaultBeltLanesPreference, writeFactoryAlertsPreference, writeFontScalePreference, writeFullRealtimeSimulationPreference, writeLargeSaveAutosaveThrottlePreference, writeMemoryAutoPauseEnabledPreference, writeMemoryAutoPauseThresholdPreference, writeShowItemHoverPreference, writeShowRunLogPreference, writeThemePreference, writeAllowEditsDuringSavePreference, type ConnectionHitArea, type ConnectionPointSize } from "./game/uiPreferences";
 
 type InspectorTab = "inspect" | "fabricate";
 
@@ -2084,6 +2085,8 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
   useEffect(() => { writeFactoryAlertsPreference(factoryAlertsEnabled); }, [factoryAlertsEnabled]);
   const [canvasDetailPreference, setCanvasDetailPreference] = useState<CanvasDetailPreference>(readCanvasDetailPreference);
   useEffect(() => { writeCanvasDetailPreference(canvasDetailPreference); }, [canvasDetailPreference]);
+  const [canvasWheelZoom, setCanvasWheelZoom] = useState(readCanvasWheelZoomPreference);
+  useEffect(() => { writeCanvasWheelZoomPreference(canvasWheelZoom); }, [canvasWheelZoom]);
   const [canvasOverlapPreference, setCanvasOverlapPreference] = useState<CanvasOverlapPreference>(readCanvasOverlapPreference);
   useEffect(() => { writeCanvasOverlapPreference(canvasOverlapPreference); }, [canvasOverlapPreference]);
   const [canvasInteractionDetailPreference, setCanvasInteractionDetailPreference] = useState<CanvasInteractionDetailPreference>(readCanvasInteractionDetailPreference);
@@ -23275,7 +23278,8 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
             defaultViewport={initialViewport}
             onMove={handleFactoryFlowMove}
             onMoveEnd={handleFactoryFlowMoveEnd}
-            panOnScroll
+            panOnScroll={!canvasWheelZoom}
+            zoomOnScroll={canvasWheelZoom}
             panOnDrag={regionMode ? false : coarsePointer ? true : selectionMode ? [1, 2] : [0, 1, 2]}
             zoomOnPinch={!coarsePointer}
             selectionOnDrag={selectionMode && !coarsePointer}
@@ -24226,6 +24230,7 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
             onClose={() => nextMobileShell ? mobileNavigation.requestBack() : setConstructionCenterOpen(false)}
             onEnabledChange={(enabled) => commitGame((current) => setConstructionAutomationEnabled(current, enabled))}
             onQuantumSourceChange={(enabled) => commitGame((current) => setConstructionAutomationQuantumSourceEnabled(current, enabled))}
+            onQuantumOnlyChange={(enabled) => commitGame((current) => setConstructionAutomationQuantumOnly(current, enabled))}
             onTargetChange={(constructionId: ConstructionAutomationTargetId, target: number) => commitGame((current) => setConstructionAutomationTarget(current, constructionId, target))}
             onBatchTargetChange={async (target) => {
               const authorityEpoch = captureLegacyFactoryInteractionEpoch();
@@ -24834,6 +24839,8 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
             factoryAlertsEnabled={factoryAlertsEnabled}
             canvasDetailPreference={canvasDetailPreference}
             connectionPointSize={connectionPointSize}
+            canvasWheelZoom={canvasWheelZoom}
+            onCanvasWheelZoomChange={setCanvasWheelZoom}
             connectionHitArea={connectionHitArea}
             defaultBeltLanes={defaultBeltLanes}
             locale={appLocale}
@@ -24885,6 +24892,8 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
             blueprintAllowOverlap={blueprintAllowOverlap}
             canvasDetailPreference={canvasDetailPreference}
             canvasOverlapPreference={canvasOverlapPreference}
+            canvasWheelZoom={canvasWheelZoom}
+            onCanvasWheelZoomChange={setCanvasWheelZoom}
             canvasInteractionDetailPreference={canvasInteractionDetailPreference}
             canvasDetailStage={canvasPresentationDetailStage}
             canvasVisibleNodeCount={canvasVisibleNodeCount}

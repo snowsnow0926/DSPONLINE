@@ -2146,6 +2146,25 @@ html[data-ui-font-scale="200"] .settings-group > header > small {
   color: var(--cyan);
 }
 
+.settings-resource-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  text-align: start;
+}
+
+.settings-resource-shortcut > span {
+  margin-inline-start: auto;
+  color: var(--text-soft);
+}
+
 .settings-category-quick {
   display: grid;
   gap: 7px;
@@ -18681,11 +18700,21 @@ select {
   font-size: 10px;
 }
 
+.dock-category-control {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-soft);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 .dock-category-select {
   width: 100%;
+  min-width: 0;
   height: 24px;
   padding: 0 5px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 3px;
   background: #121916;
   color: var(--text-soft);

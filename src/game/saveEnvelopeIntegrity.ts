@@ -13,9 +13,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+const hasWellFormedJsonStringify = JSON.stringify("\uD800") === '"\\ud800"';
+
+export function stringifySaveJson(value: unknown): string {
+  const json = JSON.stringify(value);
+  // Older engines emit lone surrogates as raw UTF-16. Escape them before
+  // hashing or encoding, so UTF-8 transfer preserves the same state.
+  return hasWellFormedJsonStringify || typeof json !== "string" ? json : json.replace(/[\uD800-\uDFFF]/gu,
+    (unit) => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0"));
+}
+
 /** Save envelope v2 uses FNV-1a over JavaScript UTF-16 code units. */
 export function computeSaveStateChecksum(formatVersion: number, state: unknown): string {
-  const payload = JSON.stringify({ formatVersion, state });
+  const payload = stringifySaveJson({ formatVersion, state });
   return computeSaveChecksumChunks([payload]);
 }
 

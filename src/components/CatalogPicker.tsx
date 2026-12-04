@@ -53,7 +53,7 @@ export function RecipeCatalogPicker({ value, recipes, onChange, compact = false 
           <header><div><span>生产目录</span><strong>选择配方</strong></div><button type="button" onClick={close} title="关闭配方选择" aria-label="关闭配方选择"><X size={16} /></button></header>
           <label className="catalog-picker-search"><Search size={15} /><StableTextInput ref={inputRef} draftId={RECIPE_CATALOG_DRAFT_ID} value={query} onValueChange={setQuery} placeholder="搜索配方、原料或产物" aria-label="搜索配方" /></label>
           <CategoryFilter entries={recipes} value={category} onChange={setCategory} />
-          <div className="recipe-catalog-grid">
+          <div className="recipe-catalog-grid nowheel" role="region" aria-label="配方列表" tabIndex={0}>
             {filtered.map((recipe) => <button type="button" className={recipe.id === value ? "active" : ""} onClick={() => { onChange(recipe.id); close(); }} key={recipe.id}>
               <header>{recipe.icon ? <img src={recipe.icon} alt="" style={{ width: 24, height: 24, objectFit: "contain" }} /> : null}<span><strong>{recipe.name}</strong><small><Clock3 size={11} />{recipe.duration}s</small></span>{recipe.id === value ? <Check size={14} /> : null}</header>
               <div><span>{recipe.inputs.length ? recipe.inputs.map((input) => <i title={`${getItem(input.itemId).name} ×${input.amount}`} key={input.itemId}><ItemGlyph itemId={input.itemId} /><b>{input.amount}</b></i>) : <em>连续</em>}</span><ArrowRight size={13} /><span>{recipe.outputs.length ? recipe.outputs.map((output) => <i title={`${getItem(output.itemId).name} ×${output.amount}`} key={output.itemId}><ItemGlyph itemId={output.itemId} /><b>{output.amount}</b></i>) : <em>流程</em>}</span></div>
@@ -91,7 +91,7 @@ export function ItemCatalogPicker({ value, items, disabledIds, onChange, allowCl
           <header><div><span>物流目录</span><strong>{label}</strong></div><button type="button" onClick={close} title="关闭物品选择" aria-label="关闭物品选择"><X size={16} /></button></header>
           <label className="catalog-picker-search"><Search size={15} /><StableTextInput ref={inputRef} draftId={itemDraftId} value={query} onValueChange={setQuery} placeholder="搜索物品名称、符号或说明" aria-label="搜索物品" /></label>
           <CategoryFilter entries={items} value={category} onChange={setCategory} />
-          <div className="item-catalog-grid">
+          <div className="item-catalog-grid nowheel" role="region" aria-label="物品列表" tabIndex={0}>
             {allowClear ? <button type="button" className={!value ? "active" : ""} onClick={() => { onChange(null); close(); }}><i><X size={14} /></i><span><strong>未配置</strong><small>释放当前槽位</small></span></button> : null}
             {filtered.map((item) => {
               const disabled = disabledIds?.has(item.id) && item.id !== value;

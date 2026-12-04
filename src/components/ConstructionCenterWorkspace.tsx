@@ -1,7 +1,7 @@
 import { Check, Factory, Layers3, Minus, PackageOpen, Plus, Power, Search, Truck, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CONSTRUCTION, ITEMS, getConstructionDefinition, getPlanet, getRecipe, getTechnology, isConveyorBeltId } from "../game/content";
-import { PORTABLE_FLEET_ITEM_IDS, getConstructionAutomationCycleSeconds, getConstructionAutomationMaterialSeconds, getConstructionAutomationStatus, getConstructionAutomationStockLimit, getConstructionQuantumDeliveryStatus, isPortableFleetItem, isTechnologyCompleted } from "../game/engine";
+import { PORTABLE_FLEET_ITEM_IDS, getConstructionAutomationCycleSeconds, getConstructionAutomationMaterialSeconds, getConstructionAutomationStatus, getConstructionAutomationStockLimit, getConstructionQuantumDeliveryStatus, hasConstructionQuantumSource, isPortableFleetItem, isTechnologyCompleted } from "../game/engine";
 import type { FactoryConstructionWorkspaceReadModel } from "../game/factoryReadModels";
 import type { ConstructionAutomationTargetId, ConstructionId, GameState, ItemId, PortableFleetItemId, TechId } from "../game/types";
 import { formatQuantityCompact } from "../game/quantityFormat";
@@ -114,13 +114,14 @@ function ConstructionTargetControl({ definition, target, stockLimit, unlocked, o
   </div>;
 }
 
-export function ConstructionCenterWorkspace({ open, game, constructionReadModel, onClose, onEnabledChange, onQuantumSourceChange, onTargetChange, onBatchTargetChange }: {
+export function ConstructionCenterWorkspace({ open, game, constructionReadModel, onClose, onEnabledChange, onQuantumSourceChange, onQuantumOnlyChange, onTargetChange, onBatchTargetChange }: {
   open: boolean;
   game: GameState;
   constructionReadModel: FactoryConstructionWorkspaceReadModel;
   onClose: () => void;
   onEnabledChange: (enabled: boolean) => void;
   onQuantumSourceChange: (enabled: boolean) => void;
+  onQuantumOnlyChange: (enabled: boolean) => void;
   onTargetChange: (constructionId: ConstructionAutomationTargetId, target: number) => void;
   onBatchTargetChange: (target: number) => void;
 }) {
@@ -135,6 +136,8 @@ export function ConstructionCenterWorkspace({ open, game, constructionReadModel,
   const cycleSeconds = getConstructionAutomationCycleSeconds(game);
   const materialSeconds = getConstructionAutomationMaterialSeconds(game);
   const quantumSourceEnabled = game.constructionAutomation.quantumSourceEnabled === true;
+  const quantumOnly = game.constructionAutomation.quantumOnlyEnabled === true;
+  const usesQuantum = hasConstructionQuantumSource(game);
   const quantumNetworkEnabled = game.quantumLogisticsNetwork.enabled;
   const quantumBufferTotals = Object.values(game.constructionAutomation.quantumMaterialBuffer ?? {}).reduce<Partial<Record<ItemId, number>>>((totals, inventory) => {
     for (const [itemId, amount] of Object.entries(inventory) as Array<[ItemId, number]>) {
@@ -144,7 +147,13 @@ export function ConstructionCenterWorkspace({ open, game, constructionReadModel,
   }, {});
   const quantumBufferTotal = Object.values(quantumBufferTotals).reduce((sum, amount) => sum + (amount ?? 0), 0);
   const sourceBuffer = centers[0] ? game.constructionAutomation.quantumMaterialBuffer?.[centers[0].id] ?? {} : {};
-  const displayedMaterialInventory = quantumSourceEnabled
+  const displayedMaterialInventory = quantumOnly
+    ? Object.fromEntries(Object.keys({ ...game.quantumLogisticsNetwork.inventory, ...sourceBuffer }).map((id) => {
+      const itemId = id as ItemId;
+      const warehouseAmount = quantumNetworkEnabled ? Number(game.quantumLogisticsNetwork.inventory[itemId] ?? 0) : 0;
+      return [itemId, Math.min(Number.MAX_SAFE_INTEGER, warehouseAmount + (sourceBuffer[itemId] ?? 0))];
+    })) as Partial<Record<ItemId, number>>
+    : quantumSourceEnabled
     ? Object.fromEntries(Object.keys({ ...sourceTray, ...sourceBuffer }).map((itemId) => [
       itemId,
       Math.floor((sourceTray[itemId as ItemId] ?? 0) + (sourceBuffer[itemId as ItemId] ?? 0)),
@@ -213,7 +222,8 @@ export function ConstructionCenterWorkspace({ open, game, constructionReadModel,
 
       <div className="construction-center-toolbar">
         <label className="construction-center-toggle"><input type="checkbox" checked={game.constructionAutomation.enabled} onChange={(event) => onEnabledChange(event.target.checked)} /><i /><span><strong>自动补足</strong><small>{game.constructionAutomation.enabled ? "制造协议运行" : "制造协议暂停"}</small></span></label>
-        <label className="construction-center-toggle"><input type="checkbox" checked={quantumSourceEnabled} disabled={!quantumNetworkEnabled} onChange={(event) => onQuantumSourceChange(event.target.checked)} /><i /><span><strong>量子仓库直供</strong><small>{!quantumNetworkEnabled ? "需先启用量子网络" : quantumSourceEnabled ? "五秒边界直送中心，不经过行星托盘" : "仅使用行星托盘"}</small></span></label>
+        <label className="construction-center-toggle"><input type="checkbox" checked={quantumSourceEnabled} disabled={!quantumNetworkEnabled} onChange={(event) => onQuantumSourceChange(event.target.checked)} /><i /><span><strong>量子仓库直供</strong><small>{!quantumNetworkEnabled ? "需先启用量子网络" : quantumOnly ? "独占取料关闭后使用此设置" : quantumSourceEnabled ? "五秒边界直送中心，不经过行星托盘" : "仅使用行星托盘"}</small></span></label>
+        <label className="construction-center-toggle"><input type="checkbox" checked={quantumOnly} disabled={!quantumOnly && !quantumNetworkEnabled} onChange={(event) => onQuantumOnlyChange(event.target.checked)} /><i /><span><strong>只从量子仓库取料</strong><small>从下一批生效，沿用五秒配送周期与共享额度</small></span></label>
         <label className="construction-center-search"><Search size={14} /><StableTextInput draftId="construction-center-search" value={query} onValueChange={setQuery} placeholder="搜索建筑或材料" aria-label="搜索自动制造建筑" /></label>
         <div className="construction-center-categories" role="group" aria-label="建筑制造分类">
           {(["all", "power", "production", "logistics", "dyson"] as CenterCategory[]).map((id) => <button className={category === id ? "active" : ""} type="button" key={id} onClick={() => setCategory(id)}>{{ all: "全部", power: "能源", production: "生产", logistics: "物流", dyson: "戴森" }[id]}</button>)}
@@ -235,14 +245,14 @@ export function ConstructionCenterWorkspace({ open, game, constructionReadModel,
         data-factory-read-model-source={constructionReadModel.source}
         data-factory-read-model-revision={constructionReadModel.revision ?? "web"}
       >
-        <span><PackageOpen size={14} />取料行星 <strong>{getPlanet(sourcePlanetId).name}</strong></span>
-        <span>量子直供 <strong>{!quantumNetworkEnabled ? "未启用" : quantumSourceEnabled ? "已启用" : "未启用"}</strong></span>
-        {quantumSourceEnabled && quantumBufferTotal > 0 ? <span>各中心缓存合计 <strong><QuantityValue value={quantumBufferTotal} /></strong><small> · 材料预览仅计首个中心可用库存</small></span> : null}
+        <span><PackageOpen size={14} />取料来源 <strong>{quantumOnly ? "量子仓库" : getPlanet(sourcePlanetId).name}</strong></span>
+        <span>量子直供 <strong>{quantumNetworkEnabled && usesQuantum ? "已启用" : "未启用"}</strong></span>
+        {usesQuantum && quantumBufferTotal > 0 ? <span>各中心缓存合计 <strong><QuantityValue value={quantumBufferTotal} /></strong><small> · 材料预览仅计首个中心可用库存</small></span> : null}
         <span>累计制造 <strong><QuantityValue value={constructionReadModel.automation.totalCrafted} /></strong></span>
         <span>最近完成 <strong>{constructionReadModel.automation.lastCraftedId ? isPortableFleetItem(constructionReadModel.automation.lastCraftedId) ? ITEMS[constructionReadModel.automation.lastCraftedId].name : getConstructionDefinition(constructionReadModel.automation.lastCraftedId)?.name ?? "未知" : "尚无"}</strong></span>
         {centers.map((center) => {
           const status = getConstructionAutomationStatus(game, center.id);
-          const delivery = quantumSourceEnabled ? getConstructionQuantumDeliveryStatus(game, center.id, status) : null;
+          const delivery = hasConstructionQuantumSource(game, center.id) ? getConstructionQuantumDeliveryStatus(game, center.id, status) : null;
           const deliveryLabel = delivery ? {
             disabled: "量子直供未启用",
             "no-bandwidth": "量子下载额度为零，请接入量子塔",

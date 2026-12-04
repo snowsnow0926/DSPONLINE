@@ -22,6 +22,7 @@ export const DEFAULT_BELT_LANES_PREFERENCE_KEY = "dsp-idle-network.ui.default-be
 export const CONNECT_EXPAND_ALL_PREFERENCE_KEY = "dsp-idle-network.ui.connect-expand-all.v1";
 export const FULL_REALTIME_SIMULATION_PREFERENCE_KEY = "dsp-idle-network.full-realtime-simulation.v1";
 export const CANVAS_DETAIL_PREFERENCE_KEY = "dsp-idle-network.ui.canvas-detail.v1";
+export const CANVAS_WHEEL_ZOOM_PREFERENCE_KEY = "dsp-idle-network.ui.canvas-wheel-zoom.v1";
 export const CANVAS_OVERLAP_PREFERENCE_KEY = "dsp-idle-network.ui.canvas-overlap.v1";
 export const CANVAS_INTERACTION_DETAIL_PREFERENCE_KEY = "dsp-idle-network.ui.canvas-interaction-detail.v1";
 export const BLUEPRINT_ALLOW_OVERLAP_PREFERENCE_KEY = "dsp-idle-network.ui.blueprint-allow-overlap.v1";
@@ -225,6 +226,14 @@ export function writeFullRealtimeSimulationPreference(enabled: boolean): void {
   const storage = localStorageOrNull();
   if (!storage) return;
   try { storage.setItem(FULL_REALTIME_SIMULATION_PREFERENCE_KEY, String(enabled)); } catch { /* optional preference */ }
+}
+
+export function readCanvasWheelZoomPreference(): boolean {
+  try { return localStorageOrNull()?.getItem(CANVAS_WHEEL_ZOOM_PREFERENCE_KEY) === "true"; } catch { return false; }
+}
+
+export function writeCanvasWheelZoomPreference(enabled: boolean): void {
+  try { localStorageOrNull()?.setItem(CANVAS_WHEEL_ZOOM_PREFERENCE_KEY, String(enabled)); } catch { /* optional preference */ }
 }
 
 export function readCanvasDetailPreference(): CanvasDetailPreference {

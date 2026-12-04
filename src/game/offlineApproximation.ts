@@ -14,6 +14,7 @@ import { GALACTIC_EXPORT_DEFINITIONS } from "./endgame";
 import {
   ACCUMULATOR_ENERGY_MJ,
   advanceConstructionAutomationMacroInPlace,
+  hasConstructionQuantumSource,
   advanceDysonRocketMacroInPlace,
   advanceSimulationBudget,
   advanceSimulationSession,
@@ -220,6 +221,8 @@ const VALIDATION_SECONDS = 5;
 /** The fast offline contract deliberately spends exactly thirty simulation seconds on calibration. */
 const FAST_OFFLINE_CALIBRATION_SLICE_SECONDS = 10;
 const FAST_OFFLINE_VALIDATION_SECONDS = 5;
+const FAST_OFFLINE_EXACT_POWER_MAX_SECONDS = 600;
+const FAST_OFFLINE_EXACT_POWER_MAX_ENTITY_SECONDS = 32_000;
 /** Bounded exact preview used only when no valid calibration candidate exists. */
 export const FAST_OFFLINE_CONSERVATIVE_PREFIX_SECONDS = 1;
 export const FAST_OFFLINE_ALGORITHM_VERSION = "fast-30s-v7-construction-power";
@@ -2061,7 +2064,7 @@ function createConstructionPowerAuditAccumulator(): ConstructionPowerAuditAccumu
  */
 function constructionQuantumMacroFingerprint(state: GameState): string | null {
   if (!state.constructionAutomation.enabled ||
-    state.constructionAutomation.quantumSourceEnabled !== true ||
+    !hasConstructionQuantumSource(state) ||
     !state.quantumLogisticsNetwork?.enabled) return null;
   const centers = state.entities
     .filter((entity) => entity.buildingId === "construction_center")
@@ -2110,6 +2113,7 @@ function constructionQuantumMacroFingerprint(state: GameState): string | null {
     centers,
     activeTargets,
     quantumTowers,
+    ...(state.constructionAutomation.quantumOnlyEnabled ? { quantumOnly: true } : {}),
     targetStock: Object.entries(state.constructionAutomation.targetStock)
       .map(([id, amount]) => [id, Math.max(0, Math.floor(amount ?? 0))])
       .sort(([left], [right]) => String(left).localeCompare(String(right))),
@@ -6612,6 +6616,12 @@ function fastExactReport(windowSeconds: number, reason: string): OfflineApproxim
   };
 }
 
+function canReplayFastOfflinePowerBoundary(state: GameState, seconds: number, wallSeconds: number): boolean {
+  const records = state.entities.length + state.belts.length;
+  return Math.abs(seconds - wallSeconds) <= EPSILON && seconds <= FAST_OFFLINE_EXACT_POWER_MAX_SECONDS &&
+    seconds * records <= FAST_OFFLINE_EXACT_POWER_MAX_ENTITY_SECONDS;
+}
+
 export function runConservativeOfflineSettlement(
   source: GameState,
   seconds: number,
@@ -6838,19 +6848,25 @@ function prepareFastLightweightSettlement(
   seconds: number,
   wallSeconds: number,
   calibrated: PureIdleAffineCalibration,
-): FastLightweightPreparedSettlement | { failure: string } {
+): FastLightweightPreparedSettlement | { failure: string; exactPowerRequired?: true } {
   const macroSeconds = seconds - FAST_OFFLINE_CALIBRATION_SECONDS - FAST_OFFLINE_VALIDATION_SECONDS;
   if (macroSeconds < 1) return { failure: "校准后没有足够的批量外推时间" };
   const { contract, researchLedger } = calibrated;
-  if ((contract.deltas.length === 0 && !isFastLightweightQuiescent(source) && !isFastLightweightConstructionOnly(source)) || contract.maximumSimulationSeconds === 0) {
-    return { failure: "30 秒轻量校准没有形成可持续普通生产合同" };
-  }
   const availablePowerSeconds = availablePureIdlePowerTailSeconds(
     calibrated.calibratedState,
     calibrated.powerTail,
   );
   if (availablePowerSeconds !== null && availablePowerSeconds + EPSILON < FAST_OFFLINE_VALIDATION_SECONDS) {
-    return { failure: "30 秒校准后的供电余量不足以完成独立尾验" };
+    const detail = calibrated.powerTail.rejectionReason ??
+      `可验证供电仅剩 ${Math.floor(availablePowerSeconds * 10) / 10} 个模拟秒，尾验需要 ${FAST_OFFLINE_VALIDATION_SECONDS} 秒`;
+    return { failure: `快速结算供电尾验失败：${detail}`, exactPowerRequired: true };
+  }
+  if (availablePowerSeconds !== null && availablePowerSeconds + EPSILON < seconds - FAST_OFFLINE_CALIBRATION_SECONDS &&
+    canReplayFastOfflinePowerBoundary(source, seconds, wallSeconds)) {
+    return { failure: "本次离线会跨越有限供电边界", exactPowerRequired: true };
+  }
+  if ((contract.deltas.length === 0 && !isFastLightweightQuiescent(source) && !isFastLightweightConstructionOnly(source)) || contract.maximumSimulationSeconds === 0) {
+    return { failure: "30 秒轻量校准没有形成可持续普通生产合同" };
   }
   const powerMacroSeconds = availablePowerSeconds === null
     ? macroSeconds
@@ -7084,6 +7100,13 @@ function runFastOfflineSettlementUnsafe(state: GameState, seconds: number, wallS
   }
   const prepared = prepareFastLightweightSettlement(state, seconds, wallSeconds, calibrated);
   if ("failure" in prepared) {
+    if (prepared.exactPowerRequired && canReplayFastOfflinePowerBoundary(state, seconds, wallSeconds)) {
+      return {
+        status: "bounded-exact",
+        state: runExact(structuredClone(state), seconds, wallSeconds),
+        report: fastExactReport(FAST_OFFLINE_CALIBRATION_SECONDS, `${prepared.failure}，已从原档精确结算`),
+      };
+    }
     return runConservativeOfflineSettlement(state, seconds, wallSeconds, prepared.failure);
   }
   const constructionEnabled = prepared.candidate.constructionAutomation.enabled;
@@ -7166,6 +7189,15 @@ async function runFastOfflineSettlementAsyncUnsafe(
   throwIfApproximationDeadlineReached(options);
   const prepared = prepareFastLightweightSettlement(state, seconds, wallSeconds, calibrated);
   if ("failure" in prepared) {
+    if (prepared.exactPowerRequired && canReplayFastOfflinePowerBoundary(state, seconds, wallSeconds)) {
+      options.onPhase?.("bounded-exact");
+      const exact = await runExactAsync(structuredClone(state), seconds, options, wallSeconds);
+      return {
+        status: "bounded-exact",
+        state: exact,
+        report: fastExactReport(FAST_OFFLINE_CALIBRATION_SECONDS, `${prepared.failure}，已从原档精确结算`),
+      };
+    }
     options.onPhase?.("conservative");
     return runConservativeOfflineSettlement(state, seconds, wallSeconds, prepared.failure);
   }
@@ -7237,7 +7269,7 @@ export interface OfflineApproximationAsyncOptions {
   wallSeconds?: number;
   /** Absolute performance.now()/Date.now() deadline for all exact work. */
   deadlineAtMs?: number;
-  onPhase?: (phase: "calibrating" | "macro" | "conservative" | "validating") => void;
+  onPhase?: (phase: "calibrating" | "macro" | "conservative" | "validating" | "bounded-exact") => void;
 }
 
 class OfflineApproximationDeadlineError extends Error {

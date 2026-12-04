@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createContentPackRegistry } from "./contentPacks";
-import { createInitialState } from "./engine";
+import { TECHNOLOGIES } from "./content";
+import { connectBelt, createInitialState } from "./engine";
 import { hashGameState } from "./benchmark";
 import {
   applyPureIdleMacroFinalState,
@@ -59,6 +60,57 @@ function pureIdleState(): GameState {
   state.timeWarp.pendingWallSeconds = 0;
   return state;
 }
+
+it("reports actual white-matrix output and settles warehouse transfers across successive sixfold windows", () => {
+  let source = pureIdleState();
+  source.research.completedTechIds = Object.values(TECHNOLOGIES).map((tech) => tech.id);
+  source.timeWarp.requestedMultiplier = 6;
+  source.quantumLogisticsNetwork.enabled = true;
+  source.quantumLogisticsNetwork.inventory.universe_matrix = "1";
+  addWindGeneration(source, 1_000_000_000);
+  source.entities.push({
+    ...source.entities[0],
+    id: "white-matrix-lab",
+    buildingId: "matrix_lab",
+    recipeId: "universe_matrix",
+    inputs: {
+      electromagnetic_matrix: 3_000, energy_matrix: 3_000, structure_matrix: 3_000,
+      information_matrix: 3_000, gravity_matrix: 3_000, antimatter: 3_000,
+    },
+  });
+  source.entities.push({
+    ...source.entities[0],
+    id: "white-matrix-quantum-tower",
+    kind: "station",
+    buildingId: "interstellar_logistics_station",
+    stationTier: 2,
+    quantumMode: "quantum",
+    stationSlots: [{
+      itemId: "universe_matrix", localMode: "storage", remoteMode: "supply",
+      minimumLoad: 1, minStock: 0, maxStock: 0, priority: 1, routePolicy: "direct", warperBudget: 2,
+    }],
+    stationRoutes: [],
+  });
+  source.construction.conveyor_belt_mk1 = 10;
+  source = connectBelt(source, "white-matrix-lab", "white-matrix-quantum-tower", "universe_matrix");
+  expect(source.belts).toHaveLength(1);
+  const session = createPureIdleMacroSession(source, "stable");
+  let previous = 0;
+  let previousWarehouse = 1n;
+  for (const second of [30, 60, 90]) {
+    const settled = advancePureIdleMacroSession(session, second);
+    expect(settled.actualMultiplier).toBe(6);
+    expect(settled.settledWallSeconds).toBe(second);
+    const delta = settled.current.whiteMatrixProduced - previous;
+    expect(delta).toBeGreaterThan(0);
+    expect(settled.whiteMatrixPerSettledMinute).toBe(delta * 2);
+    expect(advancePureIdleMacroSession(session, second).whiteMatrixPerSettledMinute).toBe(delta * 2);
+    const warehouse = BigInt(session.candidate.quantumLogisticsNetwork.inventory.universe_matrix ?? "0");
+    expect(warehouse - previousWarehouse).toBe(BigInt(delta));
+    previousWarehouse = warehouse;
+    previous = settled.current.whiteMatrixProduced;
+  }
+});
 
 function addWindGeneration(state: GameState, machineCount: number): void {
   state.entities.push({

@@ -6767,9 +6767,9 @@ function constructionQuantumMissingMaterials(
     ? Math.max(0, Math.min(1, center.powerFactor ?? 1))
     : Math.max(0, Math.min(1, powerFactorOverride));
   if (powerFactor <= EPSILON) return [];
-  const tray = trayForPlanet(state, center.planetId);
-  const quantumBuffer = constructionAutomationQuantumBuffer(state, center.id);
   const job = state.constructionAutomation.jobs[center.id];
+  const tray = constructionInputTray(state, center.planetId, job) ?? {};
+  const quantumBuffer = constructionAutomationQuantumBuffer(state, center.id);
   if (job) {
     const step = job.steps[job.stepIndex];
     if (!step) return [];
@@ -6780,7 +6780,7 @@ function constructionQuantumMissingMaterials(
     };
     if (definition && !constructionAutomationInputsAvailable(state, center.planetId, job, step, center.id)) {
       const available = constructionQuantumPlanningInventory([quantumBuffer, warehouse, job.inventory]);
-      const repaired = buildConstructionAutomationPlan(state, definition, center.planetId, available, getPlanningContext());
+      const repaired = buildConstructionAutomationPlan(state, definition, center.planetId, available, getPlanningContext(), job);
       if (!repaired.blocker) remainingPlan = repaired;
     }
     const batchMissing = definition
@@ -6857,7 +6857,7 @@ function constructionQuantumMissingMaterials(
 
 function constructionQuantumWarehouseInventory(state: GameState): Partial<Record<ItemId, number>> {
   const inventory: Partial<Record<ItemId, number>> = {};
-  if (!state.quantumLogisticsNetwork.enabled || state.constructionAutomation.quantumSourceEnabled !== true) return inventory;
+  if (!state.quantumLogisticsNetwork.enabled || !hasConstructionQuantumSource(state)) return inventory;
   for (const [itemId, raw] of Object.entries(state.quantumLogisticsNetwork.inventory) as Array<[ItemId, string]>) {
     const amount = Number(raw);
     if (amount > 0) inventory[itemId] = Math.min(Number.MAX_SAFE_INTEGER, Math.floor(amount));
@@ -6915,15 +6915,16 @@ type ConstructionAutomationLookup = Pick<SimulationLookupContext,
   "constructionCentersByPlanet" | "constructionAutomationPlanCache" | "quantumTowerStacks">;
 
 function constructionQuantumCenters(state: GameState, lookup?: Pick<ConstructionAutomationLookup, "constructionCentersByPlanet">): FactoryEntity[] {
-  if (!state.constructionAutomation.quantumSourceEnabled) return [];
+  if (!hasConstructionQuantumSource(state)) return [];
+  const usesQuantum = (center: FactoryEntity) => hasConstructionQuantumSource(state, center.id);
   const indexed = lookup?.constructionCentersByPlanet;
   if (indexed) {
     const centers: FactoryEntity[] = [];
     for (const values of indexed.values()) centers.push(...values);
-    return centers.sort((left, right) => left.id.localeCompare(right.id));
+    return centers.filter(usesQuantum).sort((left, right) => left.id.localeCompare(right.id));
   }
   return state.entities
-    .filter((entity) => entity.buildingId === "construction_center")
+    .filter((entity) => entity.buildingId === "construction_center" && usesQuantum(entity))
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
@@ -7019,7 +7020,7 @@ function settleConstructionQuantumMacroBoundary(
   powerFactorByCenterId?: ReadonlyMap<string, number>,
   boundarySecond = state.elapsedSeconds,
 ): number {
-  if (state.constructionAutomation.quantumSourceEnabled !== true ||
+  if (!hasConstructionQuantumSource(state) ||
     !state.quantumLogisticsNetwork?.enabled || globalDownloadCap < 1) return 0;
   const demands = collectConstructionQuantumDemands(
     state,
@@ -8008,13 +8009,30 @@ function recordProductionHistory(state: GameState, lookup?: SimulationLookupCont
     } else if (entity.kind === "machine") {
       const recipe = getRecipe(entity.recipeId);
       if (recipe && recipe.id !== "matrix_research") {
+        // The card reports total units produced across all outputs, including
+        // extra products. Inputs are spent on base recipe cycles only.
+        const runtime = lookup?.machineRuntimeById.get(entity.id);
+        const unitsPerCycle = Math.max(1, runtime?.baseUnitsPerCycle ??
+          recipe.outputs.reduce((total, output) => total + output.amount, 0));
+        const outputCyclesPerMinute = entity.productionRate / unitsPerCycle;
+        let inputCyclesPerMinute = outputCyclesPerMinute;
+        if (outputCyclesPerMinute > 0 && entity.buildingId && getEntityExtraProductBonusForRecipe(entity, recipe) > 0) {
+          const building = getBuilding(entity.buildingId);
+          const profile = getPlanetIndustrialProfile(state, entity.planetId);
+          const planetSpeed = runtime?.planetSpeed ??
+            (specializationApplies(profile, building.family, entity.buildingId) ? profile.productionSpeedMultiplier : 1);
+          const baseSpeed = runtime?.baseSpeedProduct ?? building.speed * entity.machineCount;
+          const workingCycles = baseSpeed * planetSpeed * getRecipeSpeedMultiplier(state, recipe.id) *
+            entity.utilization * 60 / recipe.duration;
+          inputCyclesPerMinute = Math.min(outputCyclesPerMinute, workingCycles);
+        }
         for (const input of recipe.inputs) {
-          const amount = entity.productionRate * input.amount;
+          const amount = inputCyclesPerMinute * input.amount;
           add(consumptionPerMinute, input.itemId, amount);
           addPlanet(planetConsumptionPerMinute, entity.planetId, input.itemId, amount);
         }
         for (const output of recipe.outputs) {
-          const amount = entity.productionRate * output.amount;
+          const amount = outputCyclesPerMinute * output.amount;
           add(productionPerMinute, output.itemId, amount);
           addPlanet(planetProductionPerMinute, entity.planetId, output.itemId, amount);
         }
@@ -11754,6 +11772,29 @@ export function setConstructionAutomationQuantumSourceEnabled(state: GameState, 
   return { ...state, constructionAutomation };
 }
 
+export function setConstructionAutomationQuantumOnly(state: GameState, enabled: boolean): GameState {
+  const current = state.constructionAutomation.quantumOnlyEnabled === true;
+  if (current === enabled) return state;
+  const jobs = Object.fromEntries(Object.entries(state.constructionAutomation.jobs)
+    .map(([id, job]) => [id, { ...job, quantumOnly: job.quantumOnly ?? current }]));
+  const constructionAutomation = { ...state.constructionAutomation, jobs };
+  if (enabled) constructionAutomation.quantumOnlyEnabled = true;
+  else delete constructionAutomation.quantumOnlyEnabled;
+  return { ...state, constructionAutomation };
+}
+
+export function hasConstructionQuantumSource(state: GameState, entityId?: string): boolean {
+  const automation = state.constructionAutomation;
+  if (automation.quantumSourceEnabled === true) return true;
+  if (entityId !== undefined) return automation.jobs[entityId]?.quantumOnly ?? automation.quantumOnlyEnabled === true;
+  return automation.quantumOnlyEnabled === true || Object.values(automation.jobs).some((job) => job.quantumOnly === true);
+}
+
+function constructionInputTray(state: GameState, planetId: PlanetId, job?: ConstructionAutomationJob) {
+  const quantumOnly = job?.quantumOnly ?? state.constructionAutomation.quantumOnlyEnabled === true;
+  return quantumOnly ? undefined : trayForPlanet(state, planetId);
+}
+
 export function setGalacticMaterialExporterPaused(state: GameState, entityId: string, paused: boolean): GameState {
   const entity = state.entities.find((candidate) => candidate.id === entityId && candidate.buildingId === "galactic_material_exporter");
   if (!entity || entity.interactionLocked || (entity.galacticExporterPaused !== false) === paused) return state;
@@ -12053,8 +12094,9 @@ function buildConstructionAutomationPlan(
   planetId: PlanetId,
   extraInventory: Partial<Record<ItemId, number>> = {},
   context?: ConstructionPlanningContext,
+  job?: ConstructionAutomationJob,
 ): ConstructionAutomationPlan {
-  const tray = trayForPlanet(state, planetId);
+  const tray = constructionInputTray(state, planetId, job) ?? {};
   const planning = context ?? createConstructionPlanningContext(state);
   const dependencies = constructionPlanningInventoryDependencies(planning, definition);
   // Only input dependencies can affect route selection. Carrying every other
@@ -12233,7 +12275,7 @@ function constructionAutomationStatusForEntity(state: GameState, entityId: strin
     const step = job.steps[job.stepIndex];
     if (!step) return { stage: "准备下一项", progress: 0, etaSeconds: 0 };
     const duration = constructionAutomationStepDuration(state, step);
-    const tray = trayForPlanet(state, entity.planetId);
+    const tray = constructionInputTray(state, entity.planetId, job) ?? {};
     const quantumBuffer = constructionAutomationQuantumBuffer(state, entityId);
     const requirements = constructionAutomationRequirements(step);
     const missing = requirements.find((requirement) =>
@@ -12276,16 +12318,25 @@ function constructionAutomationStatusForEntity(state: GameState, entityId: strin
     destroyedByproductItems,
   };
   if (!target) return { stage: "目标库存已满足", progress: 0, etaSeconds: 0, wipCount: 0, wipItems: [], destroyedByproductCount, destroyedByproductItems };
-  const plan = buildConstructionAutomationPlan(state, target.definition, entity.planetId, constructionAutomationQuantumBuffer(state, entityId));
+  const buffer = constructionAutomationQuantumBuffer(state, entityId);
+  const plan = buildConstructionAutomationPlan(state, target.definition, entity.planetId, buffer);
   if (plan.blocker) {
+    const quantumOnly = state.constructionAutomation.quantumOnlyEnabled === true;
+    const warehouse = hasConstructionQuantumSource(state, entityId) ? constructionQuantumWarehouseInventory(state) : {};
+    const forecast = quantumOnly || Object.keys(warehouse).length > 0
+      ? buildConstructionAutomationPlan(state, target.definition, entity.planetId, constructionQuantumPlanningInventory([buffer, warehouse]))
+      : undefined;
+    const blocker = forecast?.blocker ?? plan.blocker;
+    const stage = forecast && !forecast.blocker ? "等待量子配送"
+      : quantumOnly && blocker.reason === "raw-shortage" ? "量子仓库缺料" : "等待材料";
     return {
-      ...constructionAutomationProtectedStage(entity, "等待材料"),
+      ...constructionAutomationProtectedStage(entity, stage),
       progress: 0,
       etaSeconds: 0,
-      missingItemId: plan.blocker.itemId,
-      missingAmount: Math.max(0, plan.blocker.required - plan.blocker.current),
-      blockerReason: plan.blocker.reason,
-      technologyName: plan.blocker.technologyName,
+      missingItemId: blocker.itemId,
+      missingAmount: Math.max(0, blocker.required - blocker.current),
+      blockerReason: blocker.reason,
+      technologyName: blocker.technologyName,
       wipCount: 0,
       wipItems: [],
       destroyedByproductCount,
@@ -12345,7 +12396,7 @@ export function getConstructionQuantumDeliveryStatus(
   const delivered = itemId ? fresh?.delivered[itemId] ?? 0 : 0;
   const bufferAmount = itemId ? constructionAutomationQuantumBuffer(state, entityId)[itemId] ?? 0 : 0;
   const base = { itemId, warehouseAmount, bufferAmount, requested, delivered, ...(fresh ? { boundarySecond: fresh.boundarySecond } : {}) };
-  if (!state.quantumLogisticsNetwork.enabled || state.constructionAutomation.quantumSourceEnabled !== true) return { ...base, state: "disabled" };
+  if (!state.quantumLogisticsNetwork.enabled || !hasConstructionQuantumSource(state, entityId)) return { ...base, state: "disabled" };
   if (delivered > 0 && delivered >= (itemId ? fresh?.needed[itemId] ?? 0 : 0)) return { ...base, state: "received" };
   if (quantumBoundaryBandwidth(state).globalDownloadPerMinute <= 0) return { ...base, state: "no-bandwidth" };
   if (itemId && compareQuantumInteger(warehouseAmount, "0") <= 0 &&
@@ -12405,7 +12456,8 @@ function constructionAutomationCombinedInventory(
       combined[itemId] = Math.min(Number.MAX_SAFE_INTEGER, Math.floor((combined[itemId] ?? 0) + amount));
     }
   };
-  append(trayForPlanet(state, planetId));
+  const tray = constructionInputTray(state, planetId, job);
+  if (tray) append(tray);
   if (job) append(job.inventory);
   if (entityId) append(constructionAutomationQuantumBuffer(state, entityId));
   return combined;
@@ -12441,7 +12493,7 @@ function reserveConstructionAutomationInputs(
   step: ConstructionAutomationStep,
   entityId?: string,
 ): boolean {
-  const tray = trayForPlanet(state, planetId);
+  const tray = constructionInputTray(state, planetId, job);
   const nextTray = { ...tray };
   const nextInventory = { ...job.inventory };
   const nextQuantum = entityId ? { ...constructionAutomationQuantumBuffer(state, entityId) } : {};
@@ -12460,7 +12512,7 @@ function reserveConstructionAutomationInputs(
     if (remaining > 0) return false;
     nextInventory[requirement.itemId] = Math.floor((nextInventory[requirement.itemId] ?? 0) + fromTray + fromQuantum);
   }
-  Object.assign(tray, nextTray);
+  if (tray) Object.assign(tray, nextTray);
   job.inventory = nextInventory;
   if (entityId) setConstructionAutomationQuantumBuffer(state, entityId, nextQuantum);
   return true;
@@ -12491,7 +12543,7 @@ function repairConstructionAutomationJob(
       if (amount > 0) extraInventory[itemId] = Math.floor((extraInventory[itemId] ?? 0) + amount);
     }
   }
-  const replanned = buildConstructionAutomationPlan(state, definition, planetId, extraInventory, context);
+  const replanned = buildConstructionAutomationPlan(state, definition, planetId, extraInventory, context, job);
   if (replanned.blocker || replanned.steps.length < 1) return false;
   // Keep the completed prefix for deterministic save/reload history, but
   // replace every uncommitted step with a fresh plan built from current tray,
@@ -12605,7 +12657,7 @@ function constructionAutomationInputsAvailable(
   step: ConstructionAutomationStep,
   entityId?: string,
 ): boolean {
-  const tray = trayForPlanet(state, planetId);
+  const tray = constructionInputTray(state, planetId, job) ?? {};
   const quantumBuffer = entityId ? constructionAutomationQuantumBuffer(state, entityId) : {};
   return constructionMaterialsAvailable(job.inventory, tray, quantumBuffer, constructionAutomationRequirements(step));
 }
@@ -12617,12 +12669,12 @@ function finishConstructionAutomationStep(
   step: ConstructionAutomationStep,
   entityId?: string,
 ): boolean {
-  const tray = trayForPlanet(state, planetId);
+  const tray = constructionInputTray(state, planetId, job);
   const quantumBuffer = entityId ? constructionAutomationQuantumBuffer(state, entityId) : {};
-  const consumed = planConstructionAutomationConsumptionWithQuantum(job.inventory, tray, quantumBuffer, constructionAutomationRequirements(step));
+  const consumed = planConstructionAutomationConsumptionWithQuantum(job.inventory, tray ?? {}, quantumBuffer, constructionAutomationRequirements(step));
   if (!consumed) return false;
   const commitConsumed = () => {
-    Object.assign(tray, consumed.tray);
+    if (tray) Object.assign(tray, consumed.tray);
     job.inventory = consumed.inventory;
     if (entityId) setConstructionAutomationQuantumBuffer(state, entityId, consumed.quantumBuffer);
   };
@@ -12649,7 +12701,7 @@ function finishConstructionAutomationStep(
   for (const output of recipe.outputs) {
     producedInventory[output.itemId] = Math.floor((producedInventory[output.itemId] ?? 0) + output.amount * step.batches);
   }
-  Object.assign(tray, consumed.tray);
+  if (tray) Object.assign(tray, consumed.tray);
   job.inventory = producedInventory;
   if (entityId) setConstructionAutomationQuantumBuffer(state, entityId, consumed.quantumBuffer);
   settleConstructionAutomationExcess(state, planetId, job, job.stepIndex + 1);
@@ -12902,13 +12954,13 @@ function constructionAutomationBatchMaximumCyclesForStock(
   batch: RepeatableConstructionAutomationBatch,
   entityId?: string,
 ): number {
-  const tray = trayForPlanet(state, planetId);
+  const tray = constructionInputTray(state, planetId) ?? {};
   const quantumBuffer = entityId ? constructionAutomationQuantumBuffer(state, entityId) : {};
   let maximum = Number.MAX_SAFE_INTEGER;
   for (const [itemId, rawCost] of Object.entries(batch.trayCosts) as Array<[ItemId, number]>) {
     const cost = Math.max(0, Math.floor(rawCost));
     if (cost < 1) continue;
-    const returned = Math.max(0, Math.floor(batch.trayReturns[itemId] ?? 0));
+    const returned = state.constructionAutomation.quantumOnlyEnabled ? 0 : Math.max(0, Math.floor(batch.trayReturns[itemId] ?? 0));
     const available = constructionQuantumAvailable(tray, {}, quantumBuffer, itemId);
     if (available < cost) return 0;
     const netCost = Math.max(0, cost - returned);
@@ -13225,15 +13277,18 @@ function applyConstructionAutomationBatch(
   const cycleCount = Math.max(1, Math.floor(cycles));
   const count = cycleCount * Math.max(1, Math.floor(batch.jobsPerCycle));
   const tray = trayForPlanet(state, planetId);
+  const allowTrayInput = !state.constructionAutomation.quantumOnlyEnabled;
   const quantumBuffer = entityId ? { ...constructionAutomationQuantumBuffer(state, entityId) } : undefined;
   if (!constructionAutomationBatchInputsAvailable(state, planetId, batch, cycleCount, entityId)) return 0;
-  for (const itemId of batch.touchedTrayItems) {
-    if (tray[itemId] === undefined) tray[itemId] = 0;
+  if (allowTrayInput) {
+    for (const itemId of batch.touchedTrayItems) {
+      if (tray[itemId] === undefined) tray[itemId] = 0;
+    }
   }
   const consumeCombined = (itemId: ItemId, rawAmount: number, trayFloor = 0): boolean => {
     let remaining = Math.max(0, Math.floor(rawAmount));
     const currentTrayAmount = Math.max(0, Math.floor(tray[itemId] ?? 0));
-    const fromTray = Math.min(remaining, Math.max(0, currentTrayAmount - Math.max(0, Math.floor(trayFloor))));
+    const fromTray = allowTrayInput ? Math.min(remaining, Math.max(0, currentTrayAmount - Math.max(0, Math.floor(trayFloor)))) : 0;
     if (fromTray > 0) {
       const nextTrayAmount = currentTrayAmount - fromTray;
       tray[itemId] = nextTrayAmount;
@@ -13276,6 +13331,11 @@ function applyConstructionAutomationBatch(
     }
     if (returned < 1) {
       consumeCombined(itemId, constructionQuantumSafeMultiply(cost, cycleCount));
+      continue;
+    }
+    if (!allowTrayInput) {
+      consumeCombined(itemId, constructionQuantumSafeMultiply(cost, cycleCount));
+      storeTrayReturn(itemId, constructionQuantumSafeMultiply(returned, cycleCount));
       continue;
     }
     // Execute the prefix once so source ordering (tray before direct quantum)
@@ -13332,7 +13392,7 @@ function tryRunConstructionAutomationBatch(
   context?: ConstructionPlanningContext,
 ): { usedWork: number; completed: number; jobs: number } | null {
   if (repeatable.workSeconds <= EPSILON || definition.outputAmount < 1) return null;
-  const hasDirectSource = state.constructionAutomation.quantumSourceEnabled === true ||
+  const hasDirectSource = hasConstructionQuantumSource(state, entity.id) ||
     Object.keys(constructionAutomationQuantumBuffer(state, entity.id)).length > 0;
   const directEntityId = hasDirectSource ? entity.id : undefined;
   const target = Math.max(0, Math.floor(state.constructionAutomation.targetStock[definition.id] ?? 0));
@@ -13390,11 +13450,10 @@ function runConstructionCenters(
   // using local recipes instead of waiting for an impossible delivery.
   const towerStacks = lookup?.quantumTowerStacks ?? state.entities
     .filter(isQuantumStation).reduce((sum, tower) => sum + Math.max(0, tower.machineCount), 0);
-  const warehouseForPlanning = towerStacks > 0 ? constructionQuantumWarehouseInventory(state) : {};
+  const warehouse = towerStacks > 0 ? constructionQuantumWarehouseInventory(state) : {};
   // This private planning snapshot is read-only for the synchronous phase.
   // Actual deliveries and consumption continue to read the live center buffer.
-  const warehousePlanningItemCount = Object.keys(warehouseForPlanning).length;
-  const hasWarehouseForPlanning = warehousePlanningItemCount > 0;
+  const warehousePlanningItemCount = Object.keys(warehouse).length;
   const planCache = lookup?.constructionAutomationPlanCache ?? new Map<string, CachedConstructionAutomationPlan>();
   const planningContext = state.constructionAutomation.enabled
     ? createConstructionPlanningContext(state, batchConstructionAutomation)
@@ -13483,6 +13542,8 @@ function runConstructionCenters(
       const remainingBeforeIteration = remainingWork;
       const jobBeforeIteration = job;
       const stepBeforeIteration = job?.stepIndex;
+      const warehouseForPlanning = hasConstructionQuantumSource(state, entity.id) ? warehouse : {};
+      const hasWarehouseForPlanning = warehouseForPlanning === warehouse && warehousePlanningItemCount > 0;
       if (!job) {
         const quantumBuffer = constructionAutomationQuantumBuffer(state, entity.id);
         const target = constructionAutomationTarget(state, state.constructionAutomation.cursor, blockedTargets, schedulingContext);
@@ -13504,7 +13565,7 @@ function runConstructionCenters(
               constructionQuantumPlanningInventory([quantumBuffer, warehouseForPlanning]), planningContext),
             batch: null,
           };
-        } else if (hasWarehouseForPlanning || Object.keys(quantumBuffer).length > 0) {
+        } else if (state.constructionAutomation.quantumOnlyEnabled || hasWarehouseForPlanning || Object.keys(quantumBuffer).length > 0) {
           // A direct quantum delivery changes the planner's virtual input set;
           // bypass the tray-only cache and spend one bounded plan build. The
           // resulting repeatable batch consumes the center buffer directly,
@@ -13531,7 +13592,7 @@ function runConstructionCenters(
             const directBaseBatch = directPlan.blocker
               ? null
               : analyzeRepeatableConstructionAutomationPlan(state, target.definition, directPlan, planningContext);
-            const directBatch = directBaseBatch &&
+            const directBatch = directBaseBatch && !state.constructionAutomation.quantumOnlyEnabled &&
               !constructionAutomationBatchCanRepeat(state, entity.planetId, directBaseBatch) &&
               hasSingleConstructionAutomationTarget(state, target.definition.id, schedulingContext)
               ? (tryBuildStableConstructionAutomationCycle(
@@ -13575,7 +13636,7 @@ function runConstructionCenters(
         // step has actually arrived. Other ready targets can use this slice.
         const firstStep = plan.steps[0];
         if (firstStep && hasWarehouseForPlanning &&
-          !constructionMaterialsAvailable({}, trayForPlanet(state, entity.planetId), quantumBuffer,
+          !constructionMaterialsAvailable({}, constructionInputTray(state, entity.planetId) ?? {}, quantumBuffer,
             constructionAutomationRequirements(firstStep))) {
           blockedTargets.add(target.definition.id);
           state.constructionAutomation.cursor = (target.index + 1) % targetCount;
@@ -13631,7 +13692,7 @@ function runConstructionCenters(
         // a local basic recipe while its real delivery is pending. No work or
         // material is credited by this read-only availability check.
         if (hasWarehouseForPlanning &&
-          constructionMaterialsAvailable(job.inventory, trayForPlanet(state, entity.planetId),
+          constructionMaterialsAvailable(job.inventory, constructionInputTray(state, entity.planetId, job) ?? {},
           constructionQuantumPlanningInventory([constructionAutomationQuantumBuffer(state, entity.id), warehouseForPlanning]),
           constructionAutomationRequirements(step))) break;
         if (repairConstructionAutomationJob(state, entity.planetId, job, step, entity.id, planningContext)) continue;
@@ -13882,7 +13943,7 @@ export function advanceConstructionAutomationMacroInPlace(
     ? options.quantumTimelineStartSeconds!
     : state.elapsedSeconds - simulationSeconds;
   if (quantumDownloadPerBoundary > 0 &&
-    state.constructionAutomation.quantumSourceEnabled === true &&
+    hasConstructionQuantumSource(state) &&
     state.quantumLogisticsNetwork?.enabled) {
     const replaySeconds = Math.min(
       simulationSeconds,

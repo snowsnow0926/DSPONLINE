@@ -1094,6 +1094,7 @@ const UI_EN: TranslationMap = {
   "生产设备": "Production Facilities",
   "物流站点": "Logistics Stations",
   "仓储设施": "Storage Facilities",
+  "仓储": "Storage",
   "物流分配": "Logistics Distribution",
   "基础速度": "Base Speed",
   "额定耗电": "Rated Power Demand",
@@ -1482,6 +1483,27 @@ const UI_EN: TranslationMap = {
   "展开建造": "Expand Build Panel",
   "建造模式": "Build Mode",
   "建造分类": "Build Categories",
+  "分类": "Category",
+  "配方列表": "Recipe List",
+  "物品列表": "Item List",
+  "取料来源": "Material Source",
+  "量子仓库": "Quantum Storage",
+  "量子仓库直供": "Direct Quantum Supply",
+  "量子直供": "Direct Quantum Supply",
+  "需先启用量子网络": "Enable the quantum network first.",
+  "五秒边界直送中心，不经过行星托盘": "Delivers directly to construction centers every five seconds.",
+  "仅使用行星托盘": "Uses the planetary tray only.",
+  "各中心缓存合计": "Total Construction Center Buffers",
+  "· 材料预览仅计首个中心可用库存": "· Material preview shows the first center’s available stock.",
+  "只从量子仓库取料": "Use quantum storage only",
+  "从下一批生效，沿用五秒配送周期与共享额度": "Starts with the next batch, using the five-second delivery cycle and shared bandwidth.",
+  "独占取料关闭后使用此设置": "Used when quantum-only supply is off.",
+  "等待量子配送": "Waiting for quantum delivery",
+  "量子仓库缺料": "Materials missing in quantum storage",
+  "白矩阵累计产出": "Total White Matrices Produced",
+  "白矩阵累计上传": "Total White Matrices Uploaded",
+  "等待本轮结算": "Waiting for the current settlement",
+  "本次": "This session",
   "手机主导航": "Mobile Main Navigation",
   "科技筛选": "Technology Filters",
   "生产网络画布": "Production Network Canvas",
@@ -2336,6 +2358,8 @@ function translateDynamicSystemText(body: string): string {
   if (match) return `Store ${translateCatalogName(match[1])}`;
   match = body.match(/^加工\s+(.+)$/);
   if (match) return `Process ${translateCatalogName(match[1])}`;
+  match = body.match(/^上轮 (.+)\/分钟$/);
+  if (match) return `Last window ${translateChineseCompactNumbers(match[1])}/min`;
   match = body.match(/^递归检查\s+(.+)$/);
   if (match) return `Checking recursive chain for ${translateCatalogName(match[1])}`;
   match = body.match(/^已回退：(.+)$/);

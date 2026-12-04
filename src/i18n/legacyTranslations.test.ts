@@ -17,6 +17,15 @@ describe("device-local English translations", () => {
     expect(translateLegacyText("2 小时 8 分", "en")).toBe("2 h 8 min");
   });
 
+  it("localizes construction filters, supply status, and the settled idle rate", () => {
+    expect(translateLegacyText("仓储", "en")).toBe("Storage");
+    expect(translateLegacyText("配方列表", "en")).toBe("Recipe List");
+    expect(translateLegacyText("只从量子仓库取料", "en")).toBe("Use quantum storage only");
+    expect(translateLegacyText("等待量子配送", "en")).toBe("Waiting for quantum delivery");
+    expect(translateLegacyText("白矩阵累计产出", "en")).toBe("Total White Matrices Produced");
+    expect(translateLegacyText("上轮 250万/分钟", "en")).toBe("Last window 2.5M/min");
+  });
+
   it("loads English names for gameplay catalog definitions without changing them", () => {
     registerGameCatalogEnglish();
     expect(translateLegacyText("铁矿石", "en")).toBe("Iron Ore");

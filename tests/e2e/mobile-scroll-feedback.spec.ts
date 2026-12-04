@@ -45,7 +45,7 @@ for (const device of devices) {
 
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => {
-        localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-11-19-v1.3.16");
+        localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-04-v1.3.17");
         localStorage.setItem("dsp-idle-network.onboarding.v1", "dismissed");
       });
       await page.route("**/api/**", route => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));

@@ -86,7 +86,7 @@ async function expectExpandedNodePainted(node: Locator): Promise<void> {
 
 async function importFixture(page: Page): Promise<void> {
   await page.addInitScript(({ detailKey, overlapKey, interactionKey }) => {
-    localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-11-19-v1.3.16");
+    localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-04-v1.3.17");
     localStorage.setItem("dsp-idle-network.onboarding.v1", "dismissed");
     localStorage.setItem(detailKey, "minimal");
     localStorage.setItem(overlapKey, "marker");

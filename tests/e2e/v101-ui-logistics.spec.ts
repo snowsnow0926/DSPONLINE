@@ -5,7 +5,7 @@ import { createInitialState, placeBuilding, setEntityRecipe } from "../../src/ga
 import { validateTimedPeriodicProgress, type TimedPeriodicProgressSample } from "../../src/game/periodicProgressValidation";
 import { serializeEnvelope } from "../../src/game/storage";
 
-const RELEASE_NOTE_ID = "2026-11-19-v1.3.16";
+const RELEASE_NOTE_ID = "2026-12-04-v1.3.17";
 
 test.beforeEach(async ({ page }) => {
   const offlineReport = page.getByRole("dialog", { name: "离线结算报告" });

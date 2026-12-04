@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { startupTimeoutMs } from "./startup-timeout";
 import { createInitialState } from "../../src/game/engine";
 import { serializeEnvelope } from "../../src/game/storage";
+import { getCurrentReleaseNotes } from "../../src/i18n/currentReleaseNotes";
 import { selectSettingsCategory } from "./settings-helpers";
 
 async function installTestBootstrap(page: Page) {
@@ -1679,7 +1680,8 @@ test("dated release notes appear once and remain available from both settings sc
   await expect(releaseNotes).toHaveCount(0);
 
   await page.getByRole("button", { name: "游戏设置" }).click();
-  await page.getByRole("button", { name: "查看2026年11月19日版本更新记录" }).click();
+  const releaseDate = getCurrentReleaseNotes("zh-CN").date;
+  await page.getByRole("button", { name: `查看${releaseDate}版本更新记录` }).click();
   await expect(releaseNotes).toBeVisible();
   await expect(releaseNotes).toHaveAttribute("aria-label", "工厂统计、离线结算与建造更新");
   await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.17");

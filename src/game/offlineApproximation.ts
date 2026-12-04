@@ -6617,7 +6617,10 @@ function fastExactReport(windowSeconds: number, reason: string): OfflineApproxim
 }
 
 function canReplayFastOfflinePowerBoundary(state: GameState, seconds: number, wallSeconds: number): boolean {
-  const records = state.entities.length + state.belts.length;
+  // Uninstalled veins are restored for every planet by save migration.
+  // They are scanned but skip extraction work in every exact step.
+  const records = state.entities.reduce((total, entity) =>
+    total + (entity.kind === "vein" && entity.minerCount < 1 ? 0.25 : 1), state.belts.length);
   return Math.abs(seconds - wallSeconds) <= EPSILON && seconds <= FAST_OFFLINE_EXACT_POWER_MAX_SECONDS &&
     seconds * records <= FAST_OFFLINE_EXACT_POWER_MAX_ENTITY_SECONDS;
 }

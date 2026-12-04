@@ -49,6 +49,14 @@ it.each([32, 36])("settles a 316-second short factory exactly across a %i-second
     { ...base, id: "smelter", kind: "machine", buildingId: "arc_smelter", recipeId: "iron_ingot", inputs: { iron_ore: 500 }, outputs: {} },
     { ...base, id: "coal-plant", kind: "power", buildingId: "thermal_power_plant", fuelItemId: "coal", inputs: {}, outputs: {}, fuelRemainingMj: fuelSeconds * 0.36 / 0.8 },
   ];
+  // The normal startup loader may restore the whole galaxy's idle veins.
+  const idleVeins = createInitialState().entities.filter((entity) => entity.kind === "vein" && entity.minerCount === 0);
+  source.entities.push(...Array.from({ length: 108 }, (_, index) => ({
+    ...idleVeins[index % idleVeins.length],
+    id: `idle-vein-${index}`,
+    inputs: {},
+    outputs: {},
+  })));
   const before = hashGameState(source);
   const expected = advanceSimulationBudget(source, 316, 316);
   expect(expected.totalProduced.iron_ingot).toBe(fuelSeconds);

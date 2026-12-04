@@ -8,15 +8,15 @@ A 2D infinite-canvas idle factory game inspired by the production flow of Dyson 
 
 ## Current Releases
 
-Public versions, manifests, and installation packages were verified on November 19, 2026.
+The Hong Kong Web release went live on December 4, 2026. The Windows and Android installers and update feeds went live on December 5, China Standard Time.
 
 | Platform | Stable version | Get it |
 | --- | --- | --- |
-| Web / PWA | **1.3.16** | [Play online](https://dsponline.cn/) |
-| Windows x64 | **1.3.16** | [Download installer](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.16-x64-setup.exe) |
-| Android 7+ | **1.3.16 / 1003016** | [Download APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.16-1003016.apk) |
+| Web / PWA | **1.3.17** | [Play online](https://dsponline.cn/) |
+| Windows x64 | **1.3.17** | [Download installer](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.17-x64-setup.exe) |
+| Android 7+ | **1.3.17 / 1003017** | [Download APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.17-1003017.apk) |
 
-Version 1.3.16 restores one-finger panning after interrupted touches and keeps the selected building, quantity, or blueprint available after pinching to zoom. Save-preserving upgrades and PWA offline reopening passed. [Release record and rollback details](./docs/releases/1.3.16.md)
+Version 1.3.17 corrects multi-output production statistics, short offline settlement, and a cloud-save check on older browser engines. It adds build categories and quantum-only construction supply. Saves survived the upgrade on all three platforms, and the PWA reopened offline. [Release record and rollback details](./docs/releases/1.3.17.md)
 
 The Windows installer is currently `NotSigned`; Android retains its long-term release certificate. The download page provides SHA-256 checksums. Package details are in [Native Applications](./docs/NATIVE_APPLICATIONS.md).
 

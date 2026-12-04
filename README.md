@@ -8,15 +8,15 @@
 
 ## 当前正式版本
 
-2026-11-19 已完成公网版本、清单和安装包校验。
+香港网页于 2026-12-04 发布，Windows、Android 和客户端更新源于 2026-12-05 发布，日期均为北京时间。
 
 | 平台 | 正式版本 | 入口 |
 | --- | --- | --- |
-| Web / PWA | **1.3.16** | [在线游玩](https://dsponline.cn/) |
-| Windows x64 | **1.3.16** | [下载安装包](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.16-x64-setup.exe) |
-| Android 7+ | **1.3.16 / 1003016** | [下载 APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.16-1003016.apk) |
+| Web / PWA | **1.3.17** | [在线游玩](https://dsponline.cn/) |
+| Windows x64 | **1.3.17** | [下载安装包](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.17-x64-setup.exe) |
+| Android 7+ | **1.3.17 / 1003017** | [下载 APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.17-1003017.apk) |
 
-1.3.16 修复触控中断后的单指误缩放。双指缩放会保留已选建筑、数量及蓝图。三端保档升级和 PWA 离线重开通过。[完整发布记录与回退](./docs/releases/1.3.16.md)
+1.3.17 修正多产物统计、短时离线结算和旧内核云档校验。建造栏可按类浏览，制造中心可选择只从量子仓库取料。三端保档升级与 PWA 离线重开均通过测试。[完整发布记录与回退](./docs/releases/1.3.17.md)
 
 Windows 安装包当前为 `NotSigned`，Android 沿用长期发布证书。下载页提供 SHA-256 校验值；完整安装包信息见 [原生应用说明](./docs/NATIVE_APPLICATIONS.md)。
 

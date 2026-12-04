@@ -1,0 +1,365 @@
+{
+  "schemaVersion": 1,
+  "version": "1.3.17",
+  "buildId": "1.3.17+f8de2e0811f3",
+  "sourceSha": "f8de2e0811f3bc9390b0d1c1e7b7eb187bbd611e",
+  "testSha": "a735458a3befb6bbc4b6fcf24bc8d24d607580c4",
+  "releaseDatesChinaStandardTime": {
+    "web": "2026-12-04",
+    "windows": "2026-12-05",
+    "android": "2026-12-05"
+  },
+  "web": {
+    "manifest": "1.3.17-web-manifest.json",
+    "manifestSha256": "cf9ffc824c60cf3ef35bcd741552bb32d96800b57c8ff57c825c1867a64c12c5",
+    "aggregateSha256": "4126ee6e5bfd5186c8d9a5adb55a84ccfd32782c9ab59c80161a2c28a1974425",
+    "tarSha256": "1ab9d35d913b7470b8821ec7dcc1f8e5dcc59badcf501ab604b4af05116c2f59",
+    "localZipSha256": "9056a99360046d5dd72418032f27d8d71d661cdee90349a1fa5e88fa5c5e4d05",
+    "verification": {
+      "readyForWebRelease": true,
+      "target": "Hong Kong Web / PWA",
+      "runtimeSha": "f8de2e0811f3bc9390b0d1c1e7b7eb187bbd611e",
+      "testSha": "a735458a3befb6bbc4b6fcf24bc8d24d607580c4",
+      "buildId": "1.3.17+f8de2e0811f3",
+      "chromium": {
+        "total": 697,
+        "passed": 663,
+        "skipped": 34,
+        "failed": 0,
+        "originalStats": {
+          "startTime": "2026-12-04T15:36:30.451Z",
+          "duration": 686788.324,
+          "expected": 662,
+          "skipped": 34,
+          "unexpected": 1,
+          "flaky": 0
+        },
+        "focusedPassed": 1,
+        "recoveredCases": [
+          [
+            "game-flow-megastructure.spec.ts",
+            "game-flow-megastructure.spec.ts",
+            "continuous belt networks diagnose, reroute, focus, synchronize and recycle as one",
+            "chromium"
+          ]
+        ]
+      },
+      "vitest": {
+        "passed": 3996,
+        "skipped": 38,
+        "failed": 0
+      },
+      "server": {
+        "passed": 415,
+        "skipped": 2,
+        "failed": 0
+      },
+      "nodeNative": {
+        "passed": 638,
+        "skipped": 2,
+        "failed": 0
+      },
+      "rustTests": {
+        "passed": 1354,
+        "skipped": 3
+      },
+      "ops": {
+        "passed": 60,
+        "skipped": 6,
+        "failed": 0
+      },
+      "releaseSwitch": {
+        "passed": 33,
+        "skipped": 0,
+        "failed": 0
+      },
+      "frozenChecks": 10,
+      "saveUpgradeClients": [
+        "Chromium PWA",
+        "WebKit"
+      ],
+      "isolatedLiveApiContract": true,
+      "archiveSha256": "1ab9d35d913b7470b8821ec7dcc1f8e5dcc59badcf501ab604b4af05116c2f59",
+      "manifestSha256": "cf9ffc824c60cf3ef35bcd741552bb32d96800b57c8ff57c825c1867a64c12c5",
+      "issuedAt": "2026-12-04T15:48:00.307Z"
+    },
+    "production": {
+      "switch": {
+        "published": true,
+        "web": "1.3.17-f8de2e0811f3",
+        "rollback": "1.3.16-baff97282123",
+        "api": "api-1.3.0-4c8d0c13a714",
+        "apiProcessUnchanged": true,
+        "proxyProcessUnchanged": true,
+        "databaseIdentityPreserved": true,
+        "backupState": "disabled",
+        "generation": 70,
+        "buildId": "1.3.17+f8de2e0811f3",
+        "ready": true
+      },
+      "observation": {
+        "samples": 12,
+        "windowSeconds": 55,
+        "allHealthy": true,
+        "backupStateUnchanged": true,
+        "sameApiProcess": true,
+        "sameProxyProcess": true,
+        "web": "1.3.17-f8de2e0811f3",
+        "diskAvailableRatio": 0.15168926465567745
+      },
+      "proxyGeneration": 202,
+      "fallback": {
+        "published": true,
+        "previousWeb": "1.3.16-baff97282123",
+        "rootWeb": "1.3.17-f8de2e0811f3",
+        "nginxSha256": "0e40a6eef346e575836d2188db22e406c2c941a5f3309c1a8d7e87ef77ecb0b1",
+        "previousHtmlByteExact": true,
+        "oldWorkerRejected": true,
+        "currentWorkerAvailable": true,
+        "backup": "/var/backups/dsp-idle/1.3.17-f8de2e0811f3/fallback/original-app.conf",
+        "backupSha256": "12b239b7d62d9c9ae784d94faef72613800e971874727ba62dc8cc2278854307"
+      }
+    },
+    "http": {
+      "ok": true,
+      "publicWeb": "1.3.17-f8de2e0811f3",
+      "filesVerified": 200,
+      "previous": "1.3.16-baff97282123",
+      "previousFilesVerified": 200,
+      "compressedTransport": true,
+      "twentySecondIdleTimeout": true,
+      "largeAssetDeadlineSeconds": 180,
+      "physicalEgress": true,
+      "strictTls": true,
+      "allSizesAndSha256Match": true,
+      "cacheHeadersVerified": true,
+      "wwwCanonicalRedirect": true,
+      "publicHealth": true,
+      "publicReadyWritable": true,
+      "backupState": "disabled",
+      "previousHtmlByteExact": true,
+      "previousWorkerRejected": true,
+      "currentWorkerAvailable": true
+    },
+    "browser": {
+      "pwaInstallWindowSeconds": 600,
+      "pwaInstallElapsedMs": 255694,
+      "pwaPhaseElapsedMs": 271588,
+      "physicalEgress": true,
+      "strictTls": true,
+      "publicWeb": "1.3.17-f8de2e0811f3",
+      "previous": "1.3.16-baff97282123",
+      "currentCacheBeforeAfterSha256": "beb2520314f47d09ecd6f820637a12093fa6380163398621040558da5b90d535",
+      "fallbackCacheIsolation": true,
+      "offlineCurrentReopen": true,
+      "browserProductionApiBlocked": true,
+      "blockedApiRequests": 20,
+      "productionPlayerWrites": false
+    }
+  },
+  "android": {
+    "packageName": "cn.dsponline.network",
+    "versionName": "1.3.17",
+    "versionCode": 1003017,
+    "minimumSupportedVersionCode": 1000002,
+    "apk": {
+      "name": "dsp-idle-1.3.17-1003017.apk",
+      "size": 6210056,
+      "sha256": "853c241e819549e4b69e10cdbb2f96c85f27f626f7cd131fd75fe8ea228a1745",
+      "v2": true,
+      "v3": true,
+      "zipalign": true,
+      "certificateContinuity": true
+    },
+    "aab": {
+      "name": "dsp-idle-1.3.17-1003017.aab",
+      "size": 5999404,
+      "sha256": "c064392d8a4ab357b537044ae8d202f857fc123831b787570a47451aae92942d",
+      "certificateContinuity": true,
+      "archived": true
+    },
+    "packagedAssets": [
+      {
+        "kind": "apk",
+        "matchedPackagedAssets": 209,
+        "sha256": "853c241e819549e4b69e10cdbb2f96c85f27f626f7cd131fd75fe8ea228a1745"
+      },
+      {
+        "kind": "aab",
+        "matchedPackagedAssets": 209,
+        "sha256": "c064392d8a4ab357b537044ae8d202f857fc123831b787570a47451aae92942d"
+      }
+    ],
+    "packagedCompatibilityPassed": 4,
+    "updateUpgrade": {
+      "ok": true,
+      "buildId": "1.3.17+f8de2e0811f3",
+      "installedApkSha256": "853c241e819549e4b69e10cdbb2f96c85f27f626f7cd131fd75fe8ea228a1745",
+      "storagePermissionsRequested": [],
+      "fromVersion": "1.3.16",
+      "toVersion": "1.3.17",
+      "firstInstallTimePreserved": true,
+      "oldIronOre": 1,
+      "ironOreAfterUpgrade": 1,
+      "newIronOreAfterSaving": 2,
+      "ironOreAfterColdReopen": 2,
+      "pausedStatePreserved": true,
+      "oldExplicitSaveConfirmed": true,
+      "newExplicitSaveConfirmed": true,
+      "networkDisabled": true,
+      "noActiveDefaultNetwork": true,
+      "freshIsolatedEmulator": true,
+      "physicalDeviceTested": false,
+      "packageCrashRecords": 0,
+      "packageAnrRecords": 0
+    },
+    "publicPackageSignature": {
+      "ok": true,
+      "previous": "1.3.16",
+      "current": "1.3.17",
+      "sameCertificate": true,
+      "v2": true,
+      "v3": true,
+      "readFromOfficialDownloadedFile": true
+    }
+  },
+  "windows": {
+    "manifest": "1.3.17-windows-manifest.json",
+    "manifestSha256": "5e214f181ddbeb20baff43118124b669372dd5eb68b4940db1c603ac51ee0744",
+    "manifestEntries": 85,
+    "installer": {
+      "ok": true,
+      "sourceSha": "f8de2e0811f3bc9390b0d1c1e7b7eb187bbd611e",
+      "buildId": "1.3.17+f8de2e0811f3",
+      "version": "1.3.17",
+      "installer": "dsp-idle-1.3.17-x64-setup.exe",
+      "installerSha256": "48a93ea71eff12275ed9b48e522fe55913c83eaef94a019a559f3085bacf1182",
+      "installerBytes": 113228497,
+      "installerPayloadMatchesTestedDirectory": true,
+      "comparedFiles": 77,
+      "authenticode": "NotSigned"
+    },
+    "upgrade": {
+      "ok": true,
+      "version": "1.3.17",
+      "upgradedFrom": "1.3.16",
+      "electronVersion": "43.8.1",
+      "packaged": true,
+      "isolatedProfile": true,
+      "networkBlocked": true,
+      "newGame": true,
+      "explicitSave": true,
+      "coldReopen": true,
+      "savedCharacters": 89195,
+      "savedSha256": "2d2a41d24f4adbd319e9c2183230cae06b56ed2ba099796aae560f696ac3ece9",
+      "pageErrors": []
+    },
+    "isolatedStorageCheckpointsPassed": 7,
+    "publicStableDiscovery": {
+      "ok": true,
+      "host": "download.dsponline.cn",
+      "fromVersion": "1.3.16",
+      "availableVersion": "1.3.17",
+      "stableChannel": true,
+      "isolatedProfile": true,
+      "readOnlyProbe": true,
+      "automaticDownloadTriggered": false
+    },
+    "systemInstallerWizardTested": false
+  },
+  "downloads": {
+    "manifest": "1.3.17-native-download-manifest.json",
+    "plan": {
+      "releaseId": "download-site-1.3.17-f8de2e0811f3",
+      "sourceSha": "f8de2e0811f3bc9390b0d1c1e7b7eb187bbd611e",
+      "expectedPrevious": "download-site-1.3.16-baff97282123",
+      "archiveBytes": 119316866,
+      "archiveSha256": "f455521d44b94b7a0365bd157be05989bc4eda8d41238ac6fa2a2654bf2f5267",
+      "manifestSha256": "6962fc9556dbd7bd0bbb8f696ab00f2cfafdb321947331a8ac8b6ae75df26c2c",
+      "aggregateSha256": "e686bfff967726a50e58b38fd4daac2d394672c25306eccdf83f267eb50959d0",
+      "finalFileCount": 46,
+      "deltaFileCount": 9,
+      "retainedOldFileCount": 37
+    },
+    "production": {
+      "current": "download-site-1.3.17-f8de2e0811f3",
+      "previous": "download-site-1.3.16-baff97282123",
+      "activation": {
+        "published": true,
+        "current": "download-site-1.3.17-f8de2e0811f3",
+        "previous": "download-site-1.3.16-baff97282123",
+        "version": "1.3.17",
+        "buildId": "1.3.17+f8de2e0811f3",
+        "filesVerified": 46,
+        "feedsVerified": true,
+        "servicesUnchanged": true,
+        "nginxConfigUnchanged": true,
+        "gamePointersUnchanged": true,
+        "databaseTouched": false,
+        "backupsSettingsChanged": false
+      },
+      "certificateRenewalTimer": "active",
+      "certificateNotAfter": "Jan 27 11:44:18 2027 GMT",
+      "certificateFingerprint": "fb7969caf7e90fea685deafc75a0154134c46c1c49a5b4c0d1ca5163e8030a73",
+      "actualAggregateSha256": "e686bfff967726a50e58b38fd4daac2d394672c25306eccdf83f267eb50959d0",
+      "diskAvailableBytes": 22468186112,
+      "shanghaiGameWeb": "1.2.9-0521eb63f179",
+      "shanghaiGameApi": "api-1.2.6-df828869e276",
+      "checkedLocalDate": "2026-12-05",
+      "observation": {
+        "samples": 12,
+        "elapsedSeconds": 56.9,
+        "ok": true
+      }
+    },
+    "browser": {
+      "ok": true,
+      "version": "1.3.17",
+      "bothDownloadButtonsVisible": true,
+      "correctVersionedLinks": true,
+      "publicHttps": true
+    },
+    "publicDns": {
+      "defaultRouteBuildId": "1.3.17+f8de2e0811f3",
+      "publiclyResolvedToCurrentNode": true,
+      "publicResolver": "AliDNS over HTTPS"
+    },
+    "http": {
+      "ok": true,
+      "version": "1.3.17",
+      "buildId": "1.3.17+f8de2e0811f3",
+      "readableFiles": 46,
+      "retainedRanges": 37,
+      "newFilesVerified": 7,
+      "newPackageRanges": 2,
+      "redirects": 4,
+      "stableFeedsVerified": true,
+      "downloadRootByteExact": true,
+      "checkedAt": "2026-12-04T16:03:26.416Z"
+    },
+    "installers": [
+      {
+        "path": "downloads/android/dsp-idle-1.3.17-1003017.apk",
+        "bytes": 6210056,
+        "sha256": "853c241e819549e4b69e10cdbb2f96c85f27f626f7cd131fd75fe8ea228a1745",
+        "strictTls": true,
+        "physicalEgress": true
+      },
+      {
+        "path": "downloads/desktop/stable/dsp-idle-1.3.17-x64-setup.exe",
+        "bytes": 113228497,
+        "sha256": "48a93ea71eff12275ed9b48e522fe55913c83eaef94a019a559f3085bacf1182",
+        "strictTls": true,
+        "physicalEgress": true,
+        "sha512Base64": "hjVH/4G3LvfghQlLs/AVDBqyth5xsGTaCkC/8GEn5pZmg/iMDWT4APljpOCAR0BjblJGOrlLQcXj+n87KDlMDw==",
+        "matchesStableFeedSha512": true
+      }
+    ]
+  },
+  "openVerification": {
+    "realAffectedPlayerSave": true,
+    "physicalAndroid": true,
+    "systemInstallerWizard": true,
+    "fullShellLaunch": "Both versions continue launching on the covered full-shell saves; reproducing the reported stop requires an affected player save."
+  }
+}

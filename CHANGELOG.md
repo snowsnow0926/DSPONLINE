@@ -2,6 +2,13 @@
 
 All notable player-facing changes are recorded here. Game-state migration versions are tracked separately from product versions.
 
+## [1.3.17] · 2026-12-04 至 12-05
+
+- 多产物按物料计入生产历史，宏观挂机显示上一轮实际结算的白矩阵速率。短时离线可在有限供电边界触发有界的精确结算。
+- 修复旧 JavaScript 内核的一种云档校验和救援失败。配方列表可独立滚动。
+- 建造目录可按类浏览，建筑制造中心可选择只从量子仓库取料。设置首页显示无限资源状态，滚轮可选择缩放画布。
+- 香港 Web/PWA、Windows、Android 和客户端下载更新源已发布。三端保档升级与 PWA 离线重开通过。[发布记录与回退](./docs/releases/1.3.17.md)
+
 ## [1.3.16] · 2026-11-19
 
 - 触控中断或在画布外抬手后，下一次单指拖动恢复平移。

@@ -2100,15 +2100,15 @@ test("continuous belt networks diagnose, reroute, focus, synchronize and recycle
   await expect(inspector.locator(".belt-network-diagnostic")).toContainText("连续网络诊断");
   await expect(inspector.locator(".belt-network-diagnostic")).toContainText("线路 2");
 
-  const beforePath = await page.locator(".factory-edge-visual-path").first().getAttribute("d");
+  const visualPath = page.locator(".factory-edge-visual-path").first();
+  const beforePath = await visualPath.getAttribute("d");
   await inspector.getByRole("button", { name: "手动", exact: true }).click();
   await inspector.locator(".belt-route-offset input").fill("240");
   await expect(inspector.locator(".belt-route-offset output")).toHaveText("240");
-  const manualPath = await page.locator(".factory-edge-visual-path").first().getAttribute("d");
-  expect(manualPath).not.toBe(beforePath);
+  await expect.poll(() => visualPath.getAttribute("d")).not.toBe(beforePath);
+  const manualPath = await visualPath.getAttribute("d");
   await inspector.getByRole("button", { name: "上绕", exact: true }).click();
-  const afterPath = await page.locator(".factory-edge-visual-path").first().getAttribute("d");
-  expect(afterPath).not.toBe(manualPath);
+  await expect.poll(() => visualPath.getAttribute("d")).not.toBe(manualPath);
   await inspector.getByRole("button", { name: "高", exact: true }).click();
   await inspector.getByRole("button", { name: "设置应用整网" }).click();
 

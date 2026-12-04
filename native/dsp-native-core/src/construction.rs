@@ -4816,6 +4816,16 @@ pub(crate) fn admission_reason(state: &CoreState) -> anyhow::Result<Option<&'sta
         .get("jobs")
         .and_then(Value::as_object)
         .ok_or_else(|| anyhow!("native construction jobs are missing"))?;
+    if automation
+        .get("quantumOnlyEnabled")
+        .and_then(Value::as_bool)
+        == Some(true)
+        || jobs
+            .values()
+            .any(|job| job.get("quantumOnly").and_then(Value::as_bool) == Some(true))
+    {
+        return Ok(Some("construction-quantum-only-unsupported"));
+    }
     let entity_ids = (0..state.entity_index.len())
         .filter(|&index| {
             state.symbols.resolve(state.entities.buildings[index]) == Some("construction_center")

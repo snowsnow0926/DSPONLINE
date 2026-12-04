@@ -372,8 +372,15 @@ fn add_planet_rate(target: &mut PlanetRateAccumulator, planet: &str, item: &str,
 }
 
 #[allow(clippy::too_many_arguments)]
+struct HistoryRateContext<'a> {
+    base: &'a Map<String, Value>,
+    industrial_speed: f64,
+}
+
+#[allow(clippy::too_many_arguments)]
 fn visit_history_entity_rates<'a, F>(
     state: &'a CoreState,
+    context: &HistoryRateContext<'_>,
     index: usize,
     entity: &Map<String, Value>,
     kind: &str,
@@ -405,8 +412,41 @@ fn visit_history_entity_rates<'a, F>(
         }) else {
             return;
         };
+        if recipe.id == "matrix_research" {
+            return;
+        }
+        let units_per_cycle = if matches!(
+            recipe.id.as_str(),
+            "solar_sail_launch" | "carrier_rocket_launch"
+        ) {
+            1.0
+        } else {
+            recipe
+                .outputs
+                .iter()
+                .map(|output| output.amount)
+                .sum::<f64>()
+                .max(1.0)
+        };
+        let output_cycles_per_minute = rate / units_per_cycle;
+        let input_cycles_per_minute = if output_cycles_per_minute > 0.0 {
+            crate::simple_factory::sampled_base_recipe_cycles_per_minute(
+                state,
+                context.base,
+                entity,
+                recipe,
+                building,
+                planet,
+                context.industrial_speed,
+            )
+            .map_or(output_cycles_per_minute, |base_cycles| {
+                output_cycles_per_minute.min(base_cycles)
+            })
+        } else {
+            output_cycles_per_minute
+        };
         for input in &recipe.inputs {
-            let amount = rate * input.amount;
+            let amount = input_cycles_per_minute * input.amount;
             visit(
                 HistoryRateTarget::Consumption,
                 planet,
@@ -415,7 +455,7 @@ fn visit_history_entity_rates<'a, F>(
             );
         }
         for output in &recipe.outputs {
-            let amount = rate * output.amount;
+            let amount = output_cycles_per_minute * output.amount;
             visit(
                 HistoryRateTarget::Production,
                 planet,
@@ -497,6 +537,7 @@ fn merge_unique_planet_rates(target: &mut PlanetRateAccumulator, source: PlanetR
 
 fn inspect_history_probe_chunk<'a>(
     state: &'a CoreState,
+    context: &HistoryRateContext<'_>,
     entities: &'a [Value],
     range: Range<usize>,
     refresh: bool,
@@ -561,6 +602,7 @@ fn inspect_history_probe_chunk<'a>(
 
         visit_history_entity_rates(
             state,
+            context,
             index,
             entity,
             kind,
@@ -620,6 +662,7 @@ fn apply_history_rate_contribution(
 #[allow(clippy::too_many_arguments)]
 fn add_history_entity_rates<'a>(
     state: &'a CoreState,
+    context: &HistoryRateContext<'_>,
     index: usize,
     entity: &Map<String, Value>,
     kind: &str,
@@ -633,6 +676,7 @@ fn add_history_entity_rates<'a>(
 ) {
     visit_history_entity_rates(
         state,
+        context,
         index,
         entity,
         kind,
@@ -1517,6 +1561,10 @@ impl CoreState {
         let mut planet_production = PlanetRateAccumulator::new();
         let mut planet_consumption = PlanetRateAccumulator::new();
         let mut recipe_cache = HashMap::<u32, Option<&crate::catalog::RecipeDefinition>>::new();
+        let rate_context = HistoryRateContext {
+            base,
+            industrial_speed: crate::simple_factory::industrial_speed_multiplier(self, base),
+        };
         let mut productive_units = 0.0;
         let mut utilized_units = 0.0;
         let mut active = 0.0;
@@ -1640,6 +1688,7 @@ impl CoreState {
                     }
                     add_history_entity_rates(
                         self,
+                        &rate_context,
                         index,
                         entity,
                         kind,
@@ -1657,7 +1706,9 @@ impl CoreState {
                 let probe_chunks = runtime.ordered_chunk_map(
                     entities.len(),
                     HISTORY_PROBE_CHUNK_ROWS,
-                    |_, range| inspect_history_probe_chunk(self, entities, range, refresh),
+                    |_, range| {
+                        inspect_history_probe_chunk(self, &rate_context, entities, range, refresh)
+                    },
                 );
                 let inspect_millis = inspect_started.elapsed().as_secs_f64() * 1_000.0;
                 let inventory_contributions = probe_chunks
@@ -1803,6 +1854,7 @@ impl CoreState {
                 }
                 add_history_entity_rates(
                     self,
+                    &rate_context,
                     index,
                     entity,
                     kind,

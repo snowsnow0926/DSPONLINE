@@ -2995,7 +2995,7 @@ fn difficulty_multipliers(base: &Map<String, Value>) -> (f64, f64) {
     }
 }
 
-fn industrial_speed_multiplier(state: &CoreState, base: &Map<String, Value>) -> f64 {
+pub(crate) fn industrial_speed_multiplier(state: &CoreState, base: &Map<String, Value>) -> f64 {
     let level = number_at(
         base.get("endgame"),
         &["infiniteResearch", "matrix_compression", "level"],
@@ -3130,6 +3130,41 @@ fn proliferator_extra_bonus(
         .and_then(|tier| state.catalog.proliferators.get(&tier))
         .map(|definition| definition.extra_product_bonus)
         .unwrap_or(0.0)
+}
+
+pub(crate) fn sampled_base_recipe_cycles_per_minute(
+    state: &CoreState,
+    base: &Map<String, Value>,
+    entity: &Map<String, Value>,
+    recipe: &RecipeDefinition,
+    building_id: &str,
+    planet_id: &str,
+    industrial_speed: f64,
+) -> Option<f64> {
+    if proliferator_extra_bonus(state, entity, recipe) <= 0.0 {
+        return None;
+    }
+    let building = state.catalog.buildings.get(building_id)?;
+    let planet = state
+        .catalog
+        .planets
+        .iter()
+        .find(|planet| planet.id == planet_id)?;
+    let profile = profile_for(base, planet_id, &planet.system_id).ok()?;
+    let planet_speed = if specialization_applies(profile, building) {
+        profile.production_speed_multiplier
+    } else {
+        1.0
+    };
+    Some(
+        building.speed
+            * finite_number(entity.get("machineCount"))
+            * planet_speed
+            * industrial_speed
+            * finite_number(entity.get("utilization"))
+            * 60.0
+            / recipe.duration,
+    )
 }
 
 pub(crate) fn next_proliferated_output_bonus(

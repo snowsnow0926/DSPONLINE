@@ -2434,6 +2434,57 @@ describe.skipIf(!fs.existsSync(binaryPath))("native core differential oracle", (
     });
   }
 
+  it("matches per-item history for proliferated multi-output recipes", async () => {
+    let state = createInitialState();
+    state.research.completedTechIds.push("xray_cracking", "proliferator_3");
+    state.endgame.infiniteResearch.matrix_compression.level = 93;
+    state.construction.wind_turbine = 10;
+    state.construction.oil_refinery = 1;
+    state = placeBuilding(state, "wind_turbine", { x: 0, y: 0 }, 10);
+    state = placeBuilding(state, "oil_refinery", { x: 420, y: 0 });
+    const refinery = state.entities.find((entity) => entity.buildingId === "oil_refinery")!;
+    refinery.recipeId = "xray_cracking";
+    refinery.sprayCoaterInstalled = true;
+    refinery.proliferatorTier = 3;
+    refinery.proliferatorMode = "extra";
+    refinery.inputs = { refined_oil: 200, hydrogen: 150, proliferator_mk3: 20 };
+
+    const checkpoint = await seed(state);
+    const opened = await open(checkpoint);
+    const expected = advanceSimulationBudget(state, 10, 10);
+    const advanced = await client.request({
+      operation: "coreAdvance",
+      sessionId: opened.sessionId,
+      request: { baseRevision: checkpoint.revision, simulationSeconds: 10, wallSeconds: 10 },
+    });
+    expect(advanced.supported, advanced.reason).toBe(true);
+    const projection = await client.request({
+      operation: "coreProjection",
+      sessionId: opened.sessionId,
+      entityIds: [],
+      beltIds: [],
+      baseFields: ["productionHistory"],
+    });
+    expect(expected.productionHistory.at(-1)?.productionPerMinute.energetic_graphite).toBeGreaterThan(0);
+    expect(projection.base.productionHistory).toEqual(JSON.parse(JSON.stringify(expected.productionHistory)));
+    await client.request({ operation: "coreClose", sessionId: opened.sessionId });
+  });
+
+  it("hands a quantum-only construction job back to the web simulation", async () => {
+    const state = quantumConstructionState();
+    const job = Object.values(state.constructionAutomation.jobs)[0]!;
+    job.quantumOnly = true;
+    const checkpoint = await seed(state);
+    const opened = await open(checkpoint);
+    const advanced = await client.request({
+      operation: "coreAdvance",
+      sessionId: opened.sessionId,
+      request: { baseRevision: checkpoint.revision, simulationSeconds: 1, wallSeconds: 1 },
+    });
+    expect(advanced).toMatchObject({ supported: false, reason: "construction-quantum-only-unsupported" });
+    await client.request({ operation: "coreClose", sessionId: opened.sessionId });
+  });
+
   it("matches the JS authority at quiescent 1s/60s/600s/8h/30d boundaries", async () => {
     const initial = quiescentState();
     const checkpoint = await seed(initial);

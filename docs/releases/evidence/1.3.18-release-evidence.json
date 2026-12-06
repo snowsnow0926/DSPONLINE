@@ -1,0 +1,234 @@
+{
+  "formatVersion": 1,
+  "appVersion": "1.3.18",
+  "runtimeSha": "264985f4da1d16e136f8b1d4578befd0f57ec6fc",
+  "testSha": "f5e643c30de4be828115d02421b0085b9b731146",
+  "buildId": "1.3.18+264985f4da1d",
+  "verifiedAt": "2026-12-06T17:48:42.877Z",
+  "releaseTests": {
+    "vitest": {
+      "passed": 4000,
+      "skipped": 38,
+      "failed": 0
+    },
+    "rustTests": {
+      "passed": 1354,
+      "skipped": 3,
+      "failed": 0
+    },
+    "nativeTools": {
+      "passed": 638,
+      "skipped": 2,
+      "failed": 0
+    },
+    "server": {
+      "passed": 415,
+      "skipped": 2,
+      "failed": 0
+    },
+    "ops": {
+      "passed": 60,
+      "skipped": 6,
+      "failed": 0
+    },
+    "releaseSwitch": {
+      "passed": 27,
+      "failed": 0
+    },
+    "releaseEvidence": {
+      "passed": 12,
+      "failed": 0
+    },
+    "chromium": {
+      "originalPassed": 661,
+      "skipped": 34,
+      "originalFailed": 3,
+      "retested": 3,
+      "unresolved": 0,
+      "passedAfterRetest": 664
+    },
+    "focusedRegression": 158
+  },
+  "qa": {
+    "playerFirstPortReplay": {
+      "web": 3,
+      "windows": 3,
+      "androidBundle": 3
+    },
+    "playerFilePreserved": true,
+    "saveUpgradeClients": [
+      "Chromium PWA",
+      "WebKit",
+      "Windows packaged",
+      "signed Android emulator"
+    ],
+    "windowsUpgrade": {
+      "ok": true,
+      "version": "1.3.18",
+      "upgradedFrom": "1.3.17",
+      "electronVersion": "43.8.1",
+      "packaged": true,
+      "isolatedProfile": true,
+      "networkBlocked": true,
+      "newGame": true,
+      "explicitSave": true,
+      "coldReopen": true,
+      "savedCharacters": 91029,
+      "savedSha256": "2434dd7baab963e504a1101e34420dbefda2e21aed48dd1b1f64bf11259e6625",
+      "pageErrors": []
+    },
+    "androidUpgrade": {
+      "ok": true,
+      "buildId": "1.3.18+264985f4da1d",
+      "installedApkSha256": "120e585fe45c5fc6f55bc0c09b02a823eabcd4803684e266c62baeeded0c7dfe",
+      "storagePermissionsRequested": [],
+      "fromVersion": "1.3.17",
+      "toVersion": "1.3.18",
+      "firstInstallTimePreserved": true,
+      "oldIronOre": 1,
+      "ironOreAfterUpgrade": 1,
+      "newIronOreAfterSaving": 2,
+      "ironOreAfterColdReopen": 2,
+      "pausedStatePreserved": true,
+      "oldExplicitSaveConfirmed": true,
+      "newExplicitSaveConfirmed": true,
+      "networkDisabled": true,
+      "noActiveDefaultNetwork": true,
+      "freshIsolatedEmulator": true,
+      "physicalDeviceTested": false,
+      "packageCrashRecords": 0,
+      "packageAnrRecords": 0,
+      "deviceDirectory": "android-device",
+      "harnessNotes": "Fresh isolated offline emulator, direct official 1.3.17 to frozen 1.3.18 upgrade. Explicit old/new save, integer inventory, pause, firstInstallTime and cold reopen are asserted through actual UI."
+    },
+    "androidCompatibilityCombinations": 4,
+    "physicalAndroidTested": false,
+    "windowsInstallerWizardTested": false
+  },
+  "artifacts": {
+    "web": {
+      "files": 200,
+      "aggregateSha256": "ce96787145a8c15d30a07ee6491bbe74f303d786e3650d44c6be7420f17ba103",
+      "archiveSha256": "bc86e976d8619925f8430e91893965d2db1649ca28abdef8013e752e5ae8cd37",
+      "localZipSha256": "7998ea0dcef85317bb9cffb2c6bc866e1cef0364877e5984352f057d9ad2fbe6",
+      "manifest": {
+        "from": "candidate/web-1.3.18-264985f4da1d.manifest.json",
+        "out": "1.3.18-web-manifest.json",
+        "sha256": "0148da651d65f74250ca5aa5de72c5dc7e137591ae3b35a1c5ea0101097920f1"
+      }
+    },
+    "windows": {
+      "installer": "dsp-idle-1.3.18-x64-setup.exe",
+      "bytes": 113312664,
+      "sha256": "1120478d131d72e4122a57cad53461f2cd54d5f20e89d01ea86718c3047c902c",
+      "authenticode": "NotSigned",
+      "extractedFiles": 79,
+      "manifest": {
+        "from": "windows-manifest.json",
+        "out": "1.3.18-windows-manifest.json",
+        "sha256": "2d26e231ff403cc25019f9b31ad05621804a9332bd4021ebbce37453c0f6890b"
+      },
+      "publicFeedSha512": "ytO27grvqN9hhZng1irhbwk2g/IuOm9O2UFE/Fc0eB9VhAtfLrAK/un/lUImd5d638OgW06kGSWWFiV9W4EEPQ=="
+    },
+    "android": {
+      "versionCode": 1003018,
+      "packageName": "cn.dsponline.network",
+      "apk": {
+        "name": "app-release.apk",
+        "size": 6210581,
+        "sha256": "120e585fe45c5fc6f55bc0c09b02a823eabcd4803684e266c62baeeded0c7dfe",
+        "v2": true,
+        "v3": true,
+        "zipalign": true,
+        "certificateContinuity": true
+      },
+      "aab": {
+        "name": "app-release.aab",
+        "size": 5999860,
+        "sha256": "51993989b457c2e40343db542506cfa4e56f3bee6b0aad69b3129ad457776539",
+        "certificateContinuity": true
+      },
+      "packagedAssetsPerPackage": 209,
+      "publicSignatureVerified": true
+    },
+    "downloads": {
+      "files": 49,
+      "newFiles": 9,
+      "retainedFiles": 40,
+      "aggregateSha256": "23d29969b635c3b50b122194cdb0ca095419175d4f1aa16aceaa6e4252705f0f",
+      "archiveSha256": "f03e03559c41e5d762abd242c07db581a4b10c3a819b80f5423e8454535fd04e",
+      "manifest": {
+        "from": "download-1.3.18-264985f4da1d.manifest.json",
+        "out": "1.3.18-native-download-manifest.json",
+        "sha256": "5ba67c7ab63bde3fcfdbdb0f0ea316615b973c1adb28e871f9ac687b56b9fc3b"
+      }
+    }
+  },
+  "hongKong": {
+    "current": "1.3.18-264985f4da1d",
+    "previous": "1.3.17-f8de2e0811f3",
+    "generation": 71,
+    "api": "api-1.3.0-4c8d0c13a714",
+    "proxyGeneration": 202,
+    "previousApi": "api-1.3.0-4c8d0c13a714",
+    "availableBytes": 11153809408,
+    "availableRatio": 0.15101485205070012,
+    "observationSamples": 12,
+    "observationSeconds": 55,
+    "configurationBackupVerified": true,
+    "rollbackConfigurationSha256": "0e40a6eef346e575836d2188db22e406c2c941a5f3309c1a8d7e87ef77ecb0b1",
+    "activeNginxSha256": "5fbde122c62210f6b875901a150e922b099c8d75c473a344e1c0dc2344f56e8d",
+    "rollbackConfig": "/var/backups/dsp-idle/1.3.18-264985f4da1d/fallback/original-app.conf",
+    "fallbackImmutable": "/canary/1.3.17-f8de2e0811f3/",
+    "publicFiles": 400,
+    "pwaInstallMs": 70159,
+    "pwaOffline": true,
+    "pwaFallbackIsolation": true,
+    "databaseIdentityPreserved": true,
+    "apiContractsExact": true
+  },
+  "shanghaiDownloads": {
+    "current": "download-site-1.3.18-264985f4da1d",
+    "previous": "download-site-1.3.17-f8de2e0811f3",
+    "game": "1.2.9-0521eb63f179",
+    "api": "api-1.2.6-df828869e276",
+    "files": 49,
+    "observationSamples": 12,
+    "observationSeconds": 56.88,
+    "availableBytes": 22149496832,
+    "backupDirectory": "/var/backups/dsp-idle/download-site-1.3.18-264985f4da1d",
+    "nginxConfigVerified": true,
+    "certificateVerified": true,
+    "certificateRenewalTimer": "active",
+    "publicFullPackages": [
+      {
+        "path": "downloads/android/dsp-idle-1.3.18-1003018.apk",
+        "bytes": 6210581,
+        "sha256": "120e585fe45c5fc6f55bc0c09b02a823eabcd4803684e266c62baeeded0c7dfe",
+        "strictTls": true,
+        "physicalEgress": true
+      },
+      {
+        "path": "downloads/desktop/stable/dsp-idle-1.3.18-x64-setup.exe",
+        "bytes": 113312664,
+        "sha256": "1120478d131d72e4122a57cad53461f2cd54d5f20e89d01ea86718c3047c902c",
+        "strictTls": true,
+        "physicalEgress": true,
+        "sha512Base64": "ytO27grvqN9hhZng1irhbwk2g/IuOm9O2UFE/Fc0eB9VhAtfLrAK/un/lUImd5d638OgW06kGSWWFiV9W4EEPQ==",
+        "matchesStableFeedSha512": true
+      }
+    ],
+    "publicFiles": 49,
+    "publicRedirects": 4,
+    "windowsOldClientDiscovery": {
+      "ok": true,
+      "host": "download.dsponline.cn",
+      "fromVersion": "1.3.17",
+      "availableVersion": "1.3.18",
+      "stableChannel": true,
+      "isolatedProfile": true,
+      "readOnlyProbe": true,
+      "automaticDownloadTriggered": false
+    }
+  }
+}

@@ -12,11 +12,11 @@ The Hong Kong Web release went live on December 4, 2026. The Windows and Android
 
 | Platform | Stable version | Get it |
 | --- | --- | --- |
-| Web / PWA | **1.3.17** | [Play online](https://dsponline.cn/) |
-| Windows x64 | **1.3.17** | [Download installer](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.17-x64-setup.exe) |
-| Android 7+ | **1.3.17 / 1003017** | [Download APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.17-1003017.apk) |
+| Web / PWA | **1.3.18** | [Play online](https://dsponline.cn/) |
+| Windows x64 | **1.3.18** | [Download installer](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.18-x64-setup.exe) |
+| Android 7+ | **1.3.18 / 1003018** | [Download APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.18-1003018.apk) |
 
-Version 1.3.17 corrects multi-output production statistics, short offline settlement, and a cloud-save check on older browser engines. It adds build categories and quantum-only construction supply. Saves survived the upgrade on all three platforms, and the PWA reopened offline. [Release record and rollback details](./docs/releases/1.3.17.md)
+Version 1.3.18 fixes a canvas crash when starting a belt connection and corrects energy exchanger accounting in conservation-mode pure idle. Upgrade tests preserved saves from 1.3.17 on all three platforms, and the PWA reopened offline. [Release record and rollback details](./docs/releases/1.3.18.md)
 
 The Windows installer is currently `NotSigned`; Android retains its long-term release certificate. The download page provides SHA-256 checksums. Package details are in [Native Applications](./docs/NATIVE_APPLICATIONS.md).
 

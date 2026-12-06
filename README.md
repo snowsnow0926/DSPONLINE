@@ -12,11 +12,11 @@
 
 | 平台 | 正式版本 | 入口 |
 | --- | --- | --- |
-| Web / PWA | **1.3.17** | [在线游玩](https://dsponline.cn/) |
-| Windows x64 | **1.3.17** | [下载安装包](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.17-x64-setup.exe) |
-| Android 7+ | **1.3.17 / 1003017** | [下载 APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.17-1003017.apk) |
+| Web / PWA | **1.3.18** | [在线游玩](https://dsponline.cn/) |
+| Windows x64 | **1.3.18** | [下载安装包](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.18-x64-setup.exe) |
+| Android 7+ | **1.3.18 / 1003018** | [下载 APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.18-1003018.apk) |
 
-1.3.17 修正多产物统计、短时离线结算和旧内核云档校验。建造栏可按类浏览，制造中心可选择只从量子仓库取料。三端保档升级与 PWA 离线重开均通过测试。[完整发布记录与回退](./docs/releases/1.3.17.md)
+1.3.18 修复传送带首点误连导致的画布崩溃，并修正能量枢纽影响守恒纯挂机结算的问题。三端从 1.3.17 保档升级及 PWA 离线重开通过。[完整发布记录与回退](./docs/releases/1.3.18.md)
 
 Windows 安装包当前为 `NotSigned`，Android 沿用长期发布证书。下载页提供 SHA-256 校验值；完整安装包信息见 [原生应用说明](./docs/NATIVE_APPLICATIONS.md)。
 

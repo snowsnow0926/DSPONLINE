@@ -2,6 +2,12 @@
 
 All notable player-facing changes are recorded here. Game-state migration versions are tracked separately from product versions.
 
+## [1.3.18] · 2026-12-07
+
+- 首次点传送带端口只开启预览，确认目标后才连接和扣库存。修复误连附近设备导致画布崩溃的问题。
+- 守恒纯挂机区分能量枢纽充电与实际放电，按真实可用储能结算。
+- 香港 Web/PWA、Windows、Android 和两个稳定更新源同步发布。保档升级及公网回读通过。[发布记录与回退](./docs/releases/1.3.18.md)
+
 ## [1.3.17] · 2026-12-04 至 12-05
 
 - 多产物按物料计入生产历史，宏观挂机显示上一轮实际结算的白矩阵速率。短时离线可在有限供电边界触发有界的精确结算。

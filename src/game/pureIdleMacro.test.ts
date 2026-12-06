@@ -61,6 +61,84 @@ function pureIdleState(): GameState {
   return state;
 }
 
+function storagePowerFactory(mode: "charge" | "discharge", cells: number): GameState {
+  const state = pureIdleState();
+  state.research.completedTechIds = Object.values(TECHNOLOGIES).map((technology) => technology.id);
+  state.timeWarp.requestedMultiplier = 5;
+  state.settings.resourceMode = "infinite";
+  const base = state.entities[0];
+  state.entities.push(
+    { ...structuredClone(base), id: "solar", kind: "power", buildingId: "solar_panel", machineCount: 3_154 },
+    { ...structuredClone(base), id: "main-smelter", buildingId: "arc_smelter", recipeId: "iron_ingot",
+      machineCount: 10, inputs: { iron_ore: 120_000 } },
+    { ...structuredClone(base), id: "storage-hub", kind: "power", buildingId: "energy_exchanger", energyMode: mode,
+      machineCount: 100, storedEnergyMj: 0, powerGridId: mode === "charge" ? "grid-a" : "grid-b",
+      inputs: mode === "charge" ? { accumulator: cells } : { charged_accumulator: cells } },
+  );
+  if (mode === "discharge") {
+    state.entities.push({ ...structuredClone(base), id: "separate-grid-smelter", buildingId: "arc_smelter", recipeId: "copper_ingot",
+      powerGridId: "grid-b", machineCount: 100, inputs: { copper_ore: 120_000 } });
+  }
+  return structuredClone(state);
+}
+
+it.each(["affine", "lightweight"] as const)("keeps %s settlement productive while a charging exchanger outputs full cells", (path) => {
+  const state = storagePowerFactory("charge", 2_500);
+  const sourceHash = hashGameState(state);
+  const workingCopy = structuredClone(state);
+  const session = path === "affine" ? createPureIdleMacroSession(workingCopy, "stable")
+    : createConservativePureIdleMacroSession(workingCopy, "stable", "charge cycle regression");
+  expect(session.calibrationCheckpoint!.candidate.entities.find((entity) => entity.id === "storage-hub")!
+    .outputs.charged_accumulator).toBeGreaterThan(0);
+  expect(session.powerTail).toMatchObject({ storageDispatchDetected: false, maximumSimulationSeconds: null });
+  for (const seconds of [30, 60, 90]) {
+    expect(advancePureIdleMacroSession(session, seconds).actualMultiplier).toBe(5);
+    expect(session.candidate.totalProduced.iron_ingot).toBe(seconds * 50);
+  }
+  expect(hashGameState(state)).toBe(sourceHash);
+});
+
+it("detects a sub-window discharge and resumes an independent renewable grid after finite storage is spent", () => {
+  const state = storagePowerFactory("discharge", 1);
+  const session = createConservativePureIdleMacroSession(state, "stable", "short storage discharge regression");
+  const initialHub = session.calibrationCheckpoint!.candidate.entities.find((entity) => entity.id === "storage-hub")!;
+  expect(initialHub.powerOutputKw).toBe(0);
+  expect(initialHub.outputs.accumulator).toBe(1);
+  expect(session.powerTail.storageDispatchDetected).toBe(true);
+  advancePureIdleMacroSession(session, 30);
+  expect(session.powerBoundaryRecalibrations).toBe(1);
+  expect(session.powerTail.storageDispatchDetected).toBe(false);
+  expect(session.candidate.totalProduced.iron_ingot).toBe(1_500);
+  const copperAtDischarge = session.candidate.totalProduced.copper_ingot!;
+  expect(copperAtDischarge).toBeGreaterThan(0);
+  advancePureIdleMacroSession(session, 60);
+  expect(session.candidate.totalProduced.iron_ingot).toBe(3_000);
+  expect(session.candidate.totalProduced.copper_ingot).toBe(copperAtDischarge);
+  const hub = session.candidate.entities.find((entity) => entity.id === "storage-hub")!;
+  expect(hub.outputs.accumulator).toBe(1);
+  expect(hub.storedEnergyMj).toBe(0);
+});
+
+it("bounds exact storage replay across successive intervals and pays for each discharged cell", () => {
+  const state = storagePowerFactory("discharge", 2_500);
+  const session = createConservativePureIdleMacroSession(structuredClone(state), "stable", "finite replay budget regression");
+  const segmented = createConservativePureIdleMacroSession(state, "stable", "finite replay budget regression");
+  advancePureIdleMacroSession(session, 30);
+  expect(session.storageReplaySimulationSeconds).toBe(120);
+  const hub = session.candidate.entities.find((entity) => entity.id === "storage-hub")!;
+  const output = hub.outputs.accumulator!;
+  const produced = session.candidate.totalProduced.iron_ingot;
+  expect(output).toBeGreaterThan(12);
+  expect(hub.inputs.charged_accumulator! + output).toBe(2_500);
+  advancePureIdleMacroSession(session, 120);
+  expect(session.storageReplaySimulationSeconds).toBe(120);
+  expect(session.candidate.totalProduced.iron_ingot).toBe(produced);
+  expect(session.candidate.entities.find((entity) => entity.id === "storage-hub")!.outputs.accumulator).toBe(output);
+  for (const seconds of [6, 12, 18, 24, 30, 120]) advancePureIdleMacroSession(segmented, seconds);
+  expect(segmented.storageReplaySimulationSeconds).toBe(120);
+  expect(hashGameState(segmented.candidate)).toBe(hashGameState(session.candidate));
+});
+
 it("reports actual white-matrix output and settles warehouse transfers across successive sixfold windows", () => {
   let source = pureIdleState();
   source.research.completedTechIds = Object.values(TECHNOLOGIES).map((tech) => tech.id);

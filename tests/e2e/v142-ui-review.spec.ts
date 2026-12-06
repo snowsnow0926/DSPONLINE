@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { workflowTimeoutMs } from "./startup-timeout";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const RELEASE_NOTE_ID = "2026-12-04-v1.3.17";
+const RELEASE_NOTE_ID = "2026-12-07-v1.3.18";
 
 function uiReviewFixture() {
   return ({ releaseNoteId, fontScale }: { releaseNoteId: string; fontScale: number }) => {

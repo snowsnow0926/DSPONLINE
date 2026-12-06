@@ -8,7 +8,7 @@ async function installTestBootstrap(page: Page) {
   await page.addInitScript(() => {
     window.sessionStorage.setItem("dsp-idle-network.test-bypass-menu", "1");
     if (new URLSearchParams(window.location.search).get("releaseNotesTest") !== "1") {
-      window.localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-04-v1.3.17");
+      window.localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-07-v1.3.18");
     }
   });
 }
@@ -1918,6 +1918,38 @@ test("multi-slot station outputs connect beyond the first slot and expose belt f
   // discarding the drag.
   await dragConnection(station, "钛块", chemical, 2, false, "硫酸");
   await expect(page.getByRole("status")).toContainText("运输线未建立");
+});
+
+test("the first port click cannot snap to the adjacent input or add a parallel lane", async ({ page }) => {
+  const state = createInitialState(undefined, false);
+  const device = { kind: "machine" as const, planetId: "home" as const, buildingId: "chemical_plant" as const,
+    machineCount: 1, minerCount: 0, inputs: {}, outputs: {}, progress: 0, routingCursor: 0, utilization: 0,
+    productionRate: 0, interactionLocked: false };
+  state.entities = [
+    { ...device, id: "graphene-output", recipeId: "graphene", position: { x: 0, y: 0 }, outputs: { graphene: 30 } },
+    { ...device, id: "nearby-input", recipeId: "carbon_nanotube", position: { x: 280, y: 0 } },
+  ];
+  state.belts = [{ id: "nearby-mk1", planetId: "home", source: "graphene-output", target: "nearby-input",
+    itemId: "graphene", lanes: 2, tier: 1, sorterTier: 1, progress: 0, priority: 1, stackSize: 1, lastFlow: 0 }];
+  state.research.completedTechIds = ["basic_chemical_engineering", "nanomaterials", "basic_logistics"];
+  state.construction.conveyor_belt_mk1 = 3;
+  state.paused = true;
+  state.planetViewports.home = { x: 80, y: 175, zoom: 0.25 };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((raw) => window.localStorage.setItem("dsp-idle-network.save.v1", raw), serializeEnvelope(state));
+  await page.goto("/");
+  const source = page.locator('[data-id="graphene-output"] [data-handleid="out:graphene"]');
+  const nearby = page.locator('[data-id="nearby-input"] [data-handleid="in:graphene"]');
+  await expect(nearby).toBeVisible();
+  await source.click();
+  await expect(page.locator(".factory-click-connection-preview")).toBeVisible();
+  await expect(page.locator('.react-flow__edge[data-id="nearby-mk1"]')).not.toHaveClass(/selected/);
+  await expect(page.getByTitle("选择传送带 Mk.I连接节点端口", { exact: true })).toContainText("×3");
+  await nearby.click();
+  await expect(page.locator('[role="status"]')).toContainText("石墨烯运输线已建立");
+  await expect(page.locator('.react-flow__edge[data-id="nearby-mk1"]')).toHaveClass(/selected/);
+  await expect(page.getByTitle("选择传送带 Mk.I连接节点端口", { exact: true })).toContainText("×2");
+  await expect(page.locator(".dynamic-import-fatal")).toHaveCount(0);
 });
 
 test("automatic belt selection reuses an existing parallel line tier", async ({ page }) => {

@@ -21,6 +21,7 @@ import {
   applyPureIdlePowerTailFuelDebitInPlace,
   applyPureIdleAffineContract,
   applyPureIdleLightweightContractInPlace,
+  canReplayBoundedPowerWindow,
   capturePureIdleCombinedConservationCheckpoint,
   creditPureIdleConstructionQuantumReplay,
   createPureIdleAffineCalibration,
@@ -51,7 +52,7 @@ import {
 import { isPureIdleReplicationUnlocked } from "./endgame";
 import type { GameState, IdleSettlementState, ItemId } from "./types";
 
-export const PURE_IDLE_MACRO_ALGORITHM_VERSION = "pure-idle-macro-v12-construction-timeline";
+export const PURE_IDLE_MACRO_ALGORITHM_VERSION = "pure-idle-macro-v13-storage-dispatch";
 export const PURE_IDLE_MACRO_BUCKET_WALL_SECONDS = 30;
 export const PURE_IDLE_MACRO_VALIDATION_WALL_SECONDS = 10 * 60;
 export const PURE_IDLE_MACRO_CALIBRATION_SECONDS = 30;
@@ -67,6 +68,8 @@ export const PURE_IDLE_MACRO_OPERATION_DEADLINE_MS = 90_000;
 export const PURE_IDLE_MACRO_LIGHTWEIGHT_ENTITY_THRESHOLD = 3_000;
 export const PURE_IDLE_MACRO_LIGHTWEIGHT_BELT_THRESHOLD = 6_000;
 const PURE_IDLE_POWER_BOUNDARY_RECALIBRATION_LIMIT = 4;
+const MAX_STORAGE_REPLAY_SIMULATION_SECONDS =
+  PURE_IDLE_POWER_BOUNDARY_RECALIBRATION_LIMIT * PURE_IDLE_MACRO_CALIBRATION_SECONDS;
 
 export type PureIdleMacroMode = "stable" | "extreme" | "replication";
 export type PureIdleMacroPhase =
@@ -212,6 +215,7 @@ export interface PureIdleMacroSession {
   powerRemainingSimulationSeconds: number | null;
   /** Bounded exact re-probes after a local exhaustible power source leaves dispatch. */
   powerBoundaryRecalibrations: number;
+  storageReplaySimulationSeconds?: number;
   /** Per-item productive horizons for the lightweight sampled contract. */
   conservativeRemainingSimulationSecondsByItem: Record<string, number>;
   /**
@@ -674,7 +678,7 @@ function recalibrateAfterPowerBoundary(
     const recalibrated = createPureIdleLightweightCalibration(
       session.candidate,
       calibrationWallSeconds,
-      { isolateConstructionAutomation: true, consumeState: true },
+      { isolateConstructionAutomation: true },
     );
     if (!recalibrated) throw new Error("供电边界后的 30 秒轻量校准没有形成可用样本");
     session.candidate = recalibrated.calibratedState;
@@ -1465,13 +1469,18 @@ function advancePureIdleMacroInterval(
             decimalRemainders: session.conservativeDecimalRemainders,
           },
         );
-    // A complex conservative session promises one bounded 30-second
-    // calibration. Re-running that full graph at every finite fuel boundary
-    // made a ten-minute idle request cost another minute of CPU. Its power
-    // ledger already debits the proven prefix exactly; freeze the unproven tail
-    // instead of silently starting more exact calibrations. Small generic
-    // affine sessions retain their boundary rebuild behavior.
-    const powerBoundaryReached = !session.conservativeOnly && applied.ok &&
+    // A certified fuel bank already pays for its bounded tail. A real storage
+    // dispatch has no affine debit ledger. For a small factory, carry it across
+    // the boundary with the exact engine and let a fresh sample certify later
+    // production. One budget covers the entire session, including short calls.
+    const storageBoundary = session.powerTail.storageDispatchDetected;
+    const storageReplayUsed = session.storageReplaySimulationSeconds ?? 0;
+    const storageReplayRemaining = storageBoundary && storageReplayUsed < MAX_STORAGE_REPLAY_SIMULATION_SECONDS &&
+      canReplayBoundedPowerWindow(session.candidate, MAX_STORAGE_REPLAY_SIMULATION_SECONDS)
+      ? MAX_STORAGE_REPLAY_SIMULATION_SECONDS - storageReplayUsed
+      : 0;
+    const canRebuildPowerTail = storageBoundary ? storageReplayRemaining > 1e-9 : !session.conservativeOnly;
+    const powerBoundaryReached = canRebuildPowerTail && applied.ok &&
       powerCreditedMacroSimulationSeconds + 1e-9 < macroSimulationSeconds &&
       session.powerBoundaryRecalibrations < PURE_IDLE_POWER_BOUNDARY_RECALIBRATION_LIMIT;
     const committedMacroSimulationSeconds = powerBoundaryReached
@@ -1693,8 +1702,16 @@ function advancePureIdleMacroInterval(
       : targetWallSeconds;
     session.settledSimulationSeconds += exactSimulationSeconds + committedMacroSimulationSeconds;
     if (powerBoundaryReached && session.settledWallSeconds + 1e-9 < targetWallSeconds) {
-      const recalibration = recalibrateAfterPowerBoundary(session, targetWallSeconds);
-      if (recalibration === "productive" && session.settledWallSeconds + 1e-9 < targetWallSeconds) {
+      const recalibration = !storageBoundary || storageReplayRemaining >= PURE_IDLE_MACRO_CALIBRATION_SECONDS
+        ? recalibrateAfterPowerBoundary(session, targetWallSeconds)
+        : null;
+      if (storageBoundary && recalibration !== null) {
+        session.storageReplaySimulationSeconds = storageReplayUsed + PURE_IDLE_MACRO_CALIBRATION_SECONDS;
+      }
+      const continueStorageReplay = storageBoundary && recalibration === "frozen" &&
+        session.powerTail.storageDispatchDetected;
+      if ((recalibration === "productive" || continueStorageReplay) &&
+        session.settledWallSeconds + 1e-9 < targetWallSeconds) {
         return advancePureIdleMacroInterval(session, targetWallSeconds, options);
       }
       const remainingWallSeconds = Math.max(0, targetWallSeconds - session.settledWallSeconds);
@@ -1704,20 +1721,27 @@ function advancePureIdleMacroInterval(
         const timeOnlySimulationSeconds = remainingWallSeconds * fallbackMultiplier;
         if (recalibration === null && session.powerBoundaryRecalibrations <
           PURE_IDLE_POWER_BOUNDARY_RECALIBRATION_LIMIT) {
+          const replaySimulationSeconds = storageBoundary
+            ? Math.min(timeOnlySimulationSeconds, storageReplayRemaining)
+            : timeOnlySimulationSeconds;
           const terminalBeforeExact = capturePureIdleTerminalSnapshot(session.candidate);
           session.candidate = advanceExactSimulationWindowWithConstructionReceipt(
             session.candidate,
-            timeOnlySimulationSeconds,
-            remainingWallSeconds,
+            replaySimulationSeconds,
+            replaySimulationSeconds / fallbackMultiplier,
             session.conservationCheckpoint!,
           );
+          const unprovenSeconds = timeOnlySimulationSeconds - replaySimulationSeconds;
+          session.candidate.elapsedSeconds += unprovenSeconds;
+          if (storageBoundary) session.storageReplaySimulationSeconds = storageReplayUsed + replaySimulationSeconds;
           session.currentRate = rateBetween(
             terminalBeforeExact,
             capturePureIdleTerminalSnapshot(session.candidate),
             Math.max(1e-9, timeOnlySimulationSeconds),
           );
-          session.lastValidationReason =
-            "剩余墙钟不足以建立新的 30 秒宏观证书；已通过真实引擎精确推进到请求边界";
+          session.lastValidationReason = unprovenSeconds > 1e-9
+            ? "储能的有界精确结算额度已用完；未证明的尾段只推进时钟"
+            : "剩余墙钟不足以建立新的 30 秒宏观证书；已通过真实引擎精确推进到请求边界";
         } else {
           session.candidate.elapsedSeconds += timeOnlySimulationSeconds;
           session.currentRate = {

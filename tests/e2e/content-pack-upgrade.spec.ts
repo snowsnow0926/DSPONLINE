@@ -10,7 +10,7 @@ const basePack = {
 async function openPacks(page: Page, installed = false) {
   await page.addInitScript(({ pack, installed }) => {
     sessionStorage.setItem("dsp-idle-network.test-bypass-menu", "1");
-    localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-04-v1.3.17");
+    localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-07-v1.3.18");
     localStorage.setItem("dsp-idle-network.basic-onboarding.v1", JSON.stringify({ version: 1, skipped: true, stepIndex: 5 }));
     if (installed && !localStorage.getItem("dsp-idle-network.content-packs.v1")) localStorage.setItem("dsp-idle-network.content-packs.v1", JSON.stringify({ version: 1, packs: { [pack.id]: { manifest: pack, enabled: true, installedAt: 1, updatedAt: 1 } } }));
     if (!localStorage.getItem("dsp-idle-network.save.v1")) localStorage.setItem("dsp-idle-network.save.v1", JSON.stringify({ savedAt: Date.now(), state: {

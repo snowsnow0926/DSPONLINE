@@ -23,7 +23,6 @@ import {
   type OnMove,
   type OnNodeDrag,
   type OnConnectStartParams,
-  type OnSelectionChangeParams,
   type SnapGrid,
 } from "@xyflow/react";
 import { lazy, memo, Profiler, startTransition, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
@@ -1286,6 +1285,10 @@ interface ConnectionHandleTarget {
   nodeId: string;
   handleId: string;
   handleType: "source" | "target";
+}
+
+function isDraftOrigin(draft: ConnectionDraft, handle: ConnectionHandleTarget | null | undefined): boolean {
+  return handle?.nodeId === draft.nodeId && handle.handleId === draft.handleId && handle.handleType === draft.handleType;
 }
 
 interface ClickConnectionPreviewState extends CanvasClickConnectionPreview {
@@ -18392,8 +18395,7 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
       (candidate) => isValidConnection(connectionFromDraft(draft, candidate)),
       connectionHandleSpatialIndexRef.current,
     );
-    const overOrigin = handle?.nodeId === draft.nodeId && handle.handleType === draft.handleType &&
-      handle.handleId === draft.handleId;
+    const overOrigin = isDraftOrigin(draft, handle);
     updateConnectionCandidateNode(overOrigin ? null : handle?.nodeId ?? null);
     if (!preview) return;
     const tone = !handle || overOrigin
@@ -18859,6 +18861,7 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
   const completeClickConnectionAtPoint = useCallback((x: number, y: number, continuous = batchConnectionModeRef.current) => {
     const preview = clickConnectionPreviewRef.current;
     if (!preview) return false;
+    if (isDraftOrigin(preview.draft, getConnectionHandleTarget(document.elementFromPoint(x, y)))) return false;
     const targetHandle = findConnectionHandleAtPoint(
       x,
       y,
@@ -18987,37 +18990,46 @@ export function FactoryGame({ initialLoad, onReturnToMenu, onOpenReleaseNotes, o
     setAlignmentGuides((current) => current.x === guides.x && current.y === guides.y ? current : guides);
   }, [alignmentSpatialIndex, viewportZoom]);
 
-  const onSelectionChange = useCallback(({ nodes: selectedNodes, edges: selectedEdges }: OnSelectionChangeParams<FactoryFlowNode, Edge>) => {
+  const onSelectionChange = useCallback(() => {
     if (nextMobileShell && mobileCanvasMode === "select") return;
-    const ids = selectedNodes.map((node) => node.id);
+    // SelectionListener can deliver its previous commit after StoreUpdater has
+    // installed newer controlled edges. Read the live selection before writing
+    // it back, especially when a connection replaces a selected source node.
+    const { nodeLookup, edges: flowEdges } = flowStore.getState();
+    const ids = Array.from(nodeLookup.values()).filter((node) => node.selected).map((node) => node.id);
+    const explicitBeltIds = flowEdges.filter((edge) => edge.selected).map((edge) => edge.id);
     // React Flow can emit a transient empty selection while node objects are
     // replaced by a simulation refresh. Pane clicks remain the explicit
     // cancellation path, so preserve a stable browse-mode selection here.
-    if (ids.length === 0 && selectedEdges.length === 0 &&
+    if (ids.length === 0 && explicitBeltIds.length === 0 &&
       (selectedEntityIdsRef.current.length > 0 || selectedBeltIdsRef.current.length > 0 || selectedBeltIdRef.current !== null) &&
       !selectionModeRef.current && !deleteModeRef.current) return;
     // React Flow emits a transient single-node selection before beginning a
     // drag on an already-selected group. Keep the controlled group intact so
     // drag-start can snapshot every unlocked member and preserve offsets.
-    if (selectionModeRef.current && ids.length === 1 && selectedEdges.length === 0 &&
+    if (selectionModeRef.current && ids.length === 1 && explicitBeltIds.length === 0 &&
       selectedEntityIdsRef.current.length > 1 && selectedEntityIdsRef.current.includes(ids[0])) return;
     const beltIds = new Set(collectCanvasSelectionBeltIds(
       activePlanetBeltsRef.current,
       ids,
-      selectedEdges.map((edge) => edge.id),
+      explicitBeltIds,
     ));
     selectedEntityIdsRef.current = ids;
     selectedBeltIdsRef.current = [...beltIds];
-    selectedBeltIdRef.current = beltIds.size === 1 ? [...beltIds][0] : null;
-    setSelectedEntityIds((current) => current.length === ids.length && current.every((id, index) => id === ids[index]) ? current : ids);
     const nextBeltIds = [...beltIds];
+    const primaryBeltId = ids.length === 0 && nextBeltIds.length === 1 ? nextBeltIds[0] : null;
+    selectedBeltIdRef.current = primaryBeltId;
+    setSelectedEntityIds((current) => current.length === ids.length && current.every((id, index) => id === ids[index]) ? current : ids);
     setSelectedBeltIds((current) => current.length === beltIds.size && current.every((id) => beltIds.has(id)) ? current : nextBeltIds);
-    if (ids.length > 0 || beltIds.size > 1) setSelectedBeltId(null);
-    else if (beltIds.size === 1) setSelectedBeltId([...beltIds][0]);
-  }, [mobileCanvasMode, nextMobileShell]);
+    setSelectedBeltId(primaryBeltId);
+  }, [flowStore, mobileCanvasMode, nextMobileShell]);
 
   const onNodeClick: NodeMouseHandler<FactoryFlowNode> = useCallback((event, node) => {
     if (blueprintPlacementId) return;
+    const preview = clickConnectionPreviewRef.current;
+    // React Flow opens the preview on the handle before its click bubbles to
+    // this card. The same click must never snap to an adjacent input.
+    if (preview && isDraftOrigin(preview.draft, getConnectionHandleTarget(event.target))) return;
     if (nativePlayerAuthorityOwnsRuntimeRef.current && (nativePlacementBuildingId ||
         nativeBlueprintEnqueuePlacementRef.current || nativeBlueprintDirectDeployPlacementRef.current)) {
       setNotice(nativeBlueprintDirectDeployPlacementRef.current

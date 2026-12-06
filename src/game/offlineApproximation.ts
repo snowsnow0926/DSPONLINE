@@ -12,7 +12,6 @@ import {
 import { CAMPAIGN_TASKS } from "./campaign";
 import { GALACTIC_EXPORT_DEFINITIONS } from "./endgame";
 import {
-  ACCUMULATOR_ENERGY_MJ,
   advanceConstructionAutomationMacroInPlace,
   hasConstructionQuantumSource,
   advanceDysonRocketMacroInPlace,
@@ -1923,7 +1922,7 @@ export interface PureIdlePowerTailCertificate {
   fuelDebits: PureIdlePowerFuelDebit[];
   /** Null means renewable/Dyson or closed replenishment can sustain the tail. */
   maximumSimulationSeconds: number | null;
-  /** Storage discharge is frozen until a closed charge/discharge ledger exists. */
+  /** A sampled grid actually drew power from finite storage. */
   storageDispatchDetected: boolean;
   rejectionReason?: string;
 }
@@ -4442,6 +4441,7 @@ export function createPureIdleAffineCalibration(
     shadow,
     powerResourceSnapshots,
     FAST_OFFLINE_CALIBRATION_SLICE_SECONDS,
+    constructionPowerAudit,
     flowSnapshots,
   );
   let contract = stripPowerFuelInputDeltas(
@@ -4581,6 +4581,7 @@ export function createPureIdleLightweightCalibration(
     shadow,
     powerResourceSnapshots,
     FAST_OFFLINE_CALIBRATION_SLICE_SECONDS,
+    constructionPowerAudit,
     flowSnapshots,
   );
   let powerTailCertified = powerTail.maximumSimulationSeconds === null || powerTail.maximumSimulationSeconds > EPSILON;
@@ -4709,6 +4710,7 @@ export async function createPureIdleLightweightCalibrationAsync(
     shadow,
     powerResourceSnapshots,
     FAST_OFFLINE_CALIBRATION_SLICE_SECONDS,
+    constructionPowerAudit,
     flowSnapshots,
   );
   let powerTailCertified = powerTail.maximumSimulationSeconds === null || powerTail.maximumSimulationSeconds > EPSILON;
@@ -5591,44 +5593,32 @@ function createTimeWarpMaterialBoundResearchLedger(
 }
 
 interface TimeWarpExhaustiblePowerResourceEntry {
-  kind: "fuel" | "storage";
   buildingId?: FactoryEntity["buildingId"];
   fuelItemId?: ItemId;
   fuelEnergyMj: number;
   fuelEfficiency: number;
   fuelThermalBankMj: number;
-  storageBankMj: number;
   powerOutputKw: number;
 }
 
 type TimeWarpExhaustiblePowerResourceSnapshot = Map<string, TimeWarpExhaustiblePowerResourceEntry>;
-
-const TIME_WARP_STORAGE_POWER_BUILDINGS = new Set(["accumulator", "energy_exchanger"]);
 
 function captureTimeWarpExhaustiblePowerResources(
   state: GameState,
 ): TimeWarpExhaustiblePowerResourceSnapshot {
   const resources: TimeWarpExhaustiblePowerResourceSnapshot = new Map();
   for (const entity of state.entities) {
-    const isFuel = Boolean(entity.buildingId && PURE_IDLE_MATERIAL_POWER_BUILDINGS.has(entity.buildingId));
-    const isStorage = Boolean(entity.buildingId && TIME_WARP_STORAGE_POWER_BUILDINGS.has(entity.buildingId));
-    if (!isFuel && !isStorage) continue;
+    if (!entity.buildingId || !PURE_IDLE_MATERIAL_POWER_BUILDINGS.has(entity.buildingId)) continue;
     const fuelEnergyMj = entity.fuelItemId ? Math.max(0, FUEL_ENERGY_MJ[entity.fuelItemId] ?? 0) : 0;
     const selectedFuelInput = entity.fuelItemId
       ? Math.floor(Math.max(0, finiteNumber(entity.inputs[entity.fuelItemId])) + EPSILON)
       : 0;
     resources.set(entity.id, {
-      kind: isFuel ? "fuel" : "storage",
-      ...(entity.buildingId ? { buildingId: entity.buildingId } : {}),
+      buildingId: entity.buildingId,
       ...(entity.fuelItemId ? { fuelItemId: entity.fuelItemId } : {}),
       fuelEnergyMj,
       fuelEfficiency: entity.buildingId ? getFuelEfficiency(entity.buildingId) : 1,
       fuelThermalBankMj: Math.max(0, finiteNumber(entity.fuelRemainingMj)) + selectedFuelInput * fuelEnergyMj,
-      storageBankMj: Math.max(0, finiteNumber(entity.storedEnergyMj)) +
-        (entity.buildingId === "energy_exchanger"
-          ? Math.floor(Math.max(0, finiteNumber(entity.inputs.charged_accumulator)) + EPSILON) *
-            ACCUMULATOR_ENERGY_MJ
-          : 0),
       powerOutputKw: Math.max(0, finiteNumber(entity.powerOutputKw)),
     });
   }
@@ -5714,6 +5704,7 @@ function createPureIdlePowerTailCertificate(
   state: GameState,
   snapshots: readonly TimeWarpExhaustiblePowerResourceSnapshot[],
   windowSeconds: number,
+  audit: ConstructionPowerAuditAccumulator,
   flowSnapshots?: readonly PureIdleFlowSnapshot[],
 ): PureIdlePowerTailCertificate {
   const productiveMultiplier = Math.max(
@@ -5730,7 +5721,12 @@ function createPureIdlePowerTailCertificate(
     };
   }
 
-  let storageDispatchDetected = false;
+  // A charged cell leaving an exchanger lowers its internal balance without
+  // supplying the grid. Sample actual dispatch on every exact step so a short
+  // discharge counts even when it has ended by the next window boundary.
+  const storageDispatchDetected = Array.from(audit.grids.values())
+    .some((grid) => grid.maximumStorageDischargeKw > EPSILON);
+  const invalidPowerSample = Array.from(audit.grids.values()).some((grid) => grid.invalid);
   let invalidFuelSample = false;
   const ratesByEntity = new Map<string, PureIdlePowerFuelDebit>();
   for (let index = 1; index < snapshots.length; index += 1) {
@@ -5739,14 +5735,8 @@ function createPureIdlePowerTailCertificate(
     for (const entityId of new Set([...before.keys(), ...after.keys()])) {
       const previous = before.get(entityId);
       const current = after.get(entityId);
-      if (!previous || !current || previous.kind !== current.kind) {
+      if (!previous || !current) {
         invalidFuelSample = true;
-        continue;
-      }
-      if (current.kind === "storage") {
-        if (current.powerOutputKw > EPSILON || current.storageBankMj + EPSILON < previous.storageBankMj) {
-          storageDispatchDetected = true;
-        }
         continue;
       }
       const bankDepletionRate = Math.max(0, previous.fuelThermalBankMj - current.fuelThermalBankMj) /
@@ -5860,7 +5850,7 @@ function createPureIdlePowerTailCertificate(
       ? horizon
       : Math.min(maximumSimulationSeconds, horizon);
   }
-  if (storageDispatchDetected || invalidFuelSample) maximumSimulationSeconds = 0;
+  if (storageDispatchDetected || invalidPowerSample || invalidFuelSample) maximumSimulationSeconds = 0;
   return {
     productiveMultiplier,
     fuelDebits,
@@ -5868,7 +5858,9 @@ function createPureIdlePowerTailCertificate(
     storageDispatchDetected,
     ...(storageDispatchDetected
       ? { rejectionReason: "校准窗口使用了未建立闭合充放电账本的储能" }
-      : invalidFuelSample
+      : invalidPowerSample
+        ? { rejectionReason: "电网供电校准样本无效" }
+        : invalidFuelSample
         ? { rejectionReason: "校准窗口中的燃料发电实体或燃料类型发生变化" }
         : {}),
   };
@@ -6298,6 +6290,7 @@ function runTimeWarpApproximateSettlementUnsafe(
     calibrated,
     calibrationPowerResources,
     calibrationSeconds,
+    constructionPowerAudit,
   );
   const calibratedSnapshot = capturePureIdleLightweightSnapshot(calibrated, sharedPaths);
   const sampledResearchLedger = createResearchMacroLedgerFromSnapshots(
@@ -6430,6 +6423,7 @@ function runTimeWarpApproximateSettlementUnsafe(
     calibrated,
     validationPowerResources,
     validationSeconds,
+    constructionPowerAudit,
   );
   if (validationPowerTail.productiveMultiplier !== calibrationPowerTail.productiveMultiplier ||
     (!calibrationPowerTail.storageDispatchDetected && validationPowerTail.storageDispatchDetected) ||
@@ -6616,13 +6610,17 @@ function fastExactReport(windowSeconds: number, reason: string): OfflineApproxim
   };
 }
 
-function canReplayFastOfflinePowerBoundary(state: GameState, seconds: number, wallSeconds: number): boolean {
+export function canReplayBoundedPowerWindow(state: GameState, seconds: number): boolean {
   // Uninstalled veins are restored for every planet by save migration.
   // They are scanned but skip extraction work in every exact step.
   const records = state.entities.reduce((total, entity) =>
     total + (entity.kind === "vein" && entity.minerCount < 1 ? 0.25 : 1), state.belts.length);
-  return Math.abs(seconds - wallSeconds) <= EPSILON && seconds <= FAST_OFFLINE_EXACT_POWER_MAX_SECONDS &&
+  return seconds > 0 && seconds <= FAST_OFFLINE_EXACT_POWER_MAX_SECONDS &&
     seconds * records <= FAST_OFFLINE_EXACT_POWER_MAX_ENTITY_SECONDS;
+}
+
+function canReplayFastOfflinePowerBoundary(state: GameState, seconds: number, wallSeconds: number): boolean {
+  return Math.abs(seconds - wallSeconds) <= EPSILON && canReplayBoundedPowerWindow(state, seconds);
 }
 
 export function runConservativeOfflineSettlement(

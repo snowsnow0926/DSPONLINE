@@ -118,8 +118,8 @@ test("every workflow pins third-party Actions and the release lane retains every
   );
 
   const desktopRelease = await readFile(`${workflowDirectory}/desktop-release.yml`, "utf8");
-  assert.match(desktopRelease, /@\("release-performance-edition", "release-performance-edition-fallback"\)/);
-  assert.match(desktopRelease, /DSP_DESKTOP_RELEASE_OUTPUT=\$\(\$complete\[0\]\)/);
+  assert.match(desktopRelease, /node desktop\/select-desktop-release-output\.cjs/);
+  assert.match(desktopRelease, /DSP_DESKTOP_RELEASE_OUTPUT=\$relative/);
   assert.match(desktopRelease, /\$\{\{ env\.DSP_DESKTOP_RELEASE_OUTPUT \}\}\/\*\.exe/);
   assert.match(desktopRelease, /if-no-files-found:\s*error/);
   assert.doesNotMatch(desktopRelease, /^\s+release\/\*\.(?:exe|blockmap)$/m);

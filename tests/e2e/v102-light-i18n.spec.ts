@@ -134,13 +134,12 @@ test("English light release notes are localized and persist dismissal", async ({
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?menu=1&lang=en&releaseNotesTest=1");
-  const dialog = page.getByRole("dialog", { name: "Factory Statistics, Offline Settlement, and Construction" });
+  const dialog = page.getByRole("dialog", { name: "Belt Connections and Energy Settlement" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("1.3.17");
-  await expect(dialog).toContainText("Accurate rates for each item");
-  await expect(dialog).toContainText("Short offline settlements and cloud saves");
-  await expect(dialog).toContainText("Build categories and quantum supply");
-  await expect(dialog).toContainText("separate rates for each input and output");
+  await expect(dialog).toContainText("1.3.18");
+  await expect(dialog).toContainText("Port clicks open a preview safely");
+  await expect(dialog).toContainText("Time Warp distinguishes charging and discharging");
+  await expect(dialog).toContainText("Confirm the target to build the belt");
   expect(await visibleHanStrings(dialog)).toEqual([]);
   await dialog.getByRole("button", { name: "Got it" }).click();
   await expect(dialog).toHaveCount(0);

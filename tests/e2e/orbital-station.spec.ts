@@ -328,7 +328,7 @@ test("returning from the station canvas preserves factory drag, selection, and c
   if (!dragHeader) throw new Error("factory source node has no drag geometry after station return");
   await page.mouse.move(dragHeader.x + dragHeader.width / 2, dragHeader.y + dragHeader.height / 2);
   await page.mouse.down();
-  await page.mouse.move(dragHeader.x + dragHeader.width / 2 + 64, dragHeader.y + dragHeader.height / 2 + 32, { steps: 8 });
+  await page.mouse.move(dragHeader.x + dragHeader.width / 2 + 36, dragHeader.y + dragHeader.height / 2 + 32, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => Number(await factoryCanvas.getAttribute("data-drag-stop-count") ?? 0)).toBeGreaterThan(dragStopsBefore);
   await expect.poll(() => sourceNode.evaluate((element) => getComputedStyle(element).transform)).not.toBe(beforeDragTransform);
@@ -351,8 +351,10 @@ test("returning from the station canvas preserves factory drag, selection, and c
   await expect(factoryCanvas.locator(".react-flow__node.selected")).toHaveCount(2);
   await page.getByLabel("指针模式").click();
 
-  await sourceNode.locator(".factory-handle--output").first().click({ force: true });
-  await factoryCanvas.locator(`.react-flow__node[data-id="${entityIds[1]}"] .factory-handle--input`).first().click({ force: true });
+  await sourceNode.locator(".factory-handle--output").first().click();
+  await expect(page.locator(".factory-click-connection-preview")).toHaveCount(1);
+  await expect(factoryCanvas.locator(".react-flow__edge")).toHaveCount(0);
+  await factoryCanvas.locator(`.react-flow__node[data-id="${entityIds[1]}"] .factory-handle--input`).first().click();
   await expect(factoryCanvas.locator(".react-flow__edge")).toHaveCount(1);
 
   await page.getByTitle("部署制造台 Mk.I", { exact: true }).click();

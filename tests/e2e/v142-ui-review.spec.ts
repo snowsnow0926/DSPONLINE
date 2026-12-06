@@ -528,12 +528,11 @@ test("release notes preserve close and acknowledge actions at 360 by 480 and 200
   });
   const dialog = page.locator(".release-notes-dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveAttribute("aria-label", "工厂统计、离线结算与建造更新");
-  await expect(dialog.locator(".release-notes-version strong")).toHaveText("1.3.17");
-  await expect(dialog.locator(".release-notes-scroll li")).toHaveCount(3);
-  await expect(dialog).toContainText("按物料核对产量");
-  await expect(dialog).toContainText("短时离线结算与云档修复");
-  await expect(dialog).toContainText("建造分类与量子取料");
+  await expect(dialog).toHaveAttribute("aria-label", "传送带连线与储能结算修复");
+  await expect(dialog.locator(".release-notes-version strong")).toHaveText("1.3.18");
+  await expect(dialog.locator(".release-notes-scroll li")).toHaveCount(2);
+  await expect(dialog).toContainText("首点安全打开连线预览");
+  await expect(dialog).toContainText("时间扭曲区分充电与放电");
   const close = dialog.getByRole("button", { name: /关闭/ }).first();
   const acknowledge = dialog.getByRole("button", { name: /我知道了|开始/ }).last();
   for (const action of [close, acknowledge]) {

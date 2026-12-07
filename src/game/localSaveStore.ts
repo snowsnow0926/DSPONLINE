@@ -908,28 +908,56 @@ async function withBrowserCoordinationLockRetry<T>(operation: () => Promise<T>, 
   return { acquired: false };
 }
 
-async function writeLease(
+async function readHighestLocalSaveRevisionFence(store: IDBObjectStore): Promise<number> {
+  const range = IDBKeyRange.bound(LOCAL_SAVE_REVISION_KEY_PREFIX, `${LOCAL_SAVE_REVISION_KEY_PREFIX}\uffff`);
+  const keys = await requestResult(store.getAllKeys(range));
+  const records = await Promise.all(keys.map((key) =>
+    requestResult(store.get(key) as IDBRequest<StoredSaveRecord | undefined>),
+  ));
+  let highestFence = 0;
+  for (const record of records) {
+    const revision = parseLocalSaveRevision(record?.value);
+    if (!record || !revision || !isSaveKey(revision.saveKey)) continue;
+    try {
+      if (record.key === localSaveRevisionKey(revision.saveKey)) {
+        highestFence = Math.max(highestFence, revision.fencingToken);
+      }
+    } catch { /* Ignore malformed save keys in revision metadata. */ }
+  }
+  return highestFence;
+}
+
+async function claimWriterLeaseInTransaction(
   db: IDBDatabase,
-  lease: LocalSaveWriterLease,
   expectedPrevious?: Pick<LocalSaveWriterLease, "ownerId" | "fencingToken">,
-): Promise<void> {
+): Promise<{ previous: LocalSaveWriterLease | null; lease: LocalSaveWriterLease | null }> {
   const transaction = db.transaction(RECORD_STORE, "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore(RECORD_STORE);
-  const current = parseLocalSaveWriterLease((await requestResult(store.get(LOCAL_SAVE_WRITER_LEASE_KEY) as IDBRequest<StoredSaveRecord | undefined>))?.value);
-  if (expectedPrevious && (current?.ownerId !== expectedPrevious.ownerId || current.fencingToken !== expectedPrevious.fencingToken ||
-    current.expiresAt > Date.now() || writerClosing || document.visibilityState === "hidden")) {
-    transaction.abort();
-    void done.catch(() => undefined);
-    throw new LocalSaveReadOnlyError();
+  try {
+    const previous = parseLocalSaveWriterLease((await requestResult(store.get(LOCAL_SAVE_WRITER_LEASE_KEY) as IDBRequest<StoredSaveRecord | undefined>))?.value);
+    const now = Date.now();
+    if (isLocalSaveNativeAuthorityLease(previous) || !canClaimLocalSaveWriterLease(previous, writerId, now) ||
+      expectedPrevious && (previous?.ownerId !== expectedPrevious.ownerId || previous.fencingToken !== expectedPrevious.fencingToken ||
+        previous.expiresAt > now || writerClosing || document.visibilityState === "hidden")) {
+      await done;
+      return { previous, lease: null };
+    }
+    // Revisions survive a missing or older lease record. Read their fences in
+    // the same transaction as the claim so a new lease never reuses that epoch.
+    const revisionFence = Math.max(writerStatus.fencingToken, await readHighestLocalSaveRevisionFence(store));
+    const lease = createLocalSaveWriterLease(writerId, previous, Date.now(), revisionFence);
+    if (!Number.isSafeInteger(lease.fencingToken)) {
+      await done;
+      return { previous, lease: null };
+    }
+    putStoredValue(store, LOCAL_SAVE_WRITER_LEASE_KEY, JSON.stringify(lease), lease.heartbeatAt);
+    await done;
+    return { previous, lease };
+  } catch (error) {
+    await done.catch(() => undefined);
+    throw error;
   }
-  if (current && current.ownerId !== writerId && current.expiresAt > lease.heartbeatAt) {
-    transaction.abort();
-    void done.catch(() => undefined);
-    throw new LocalSaveReadOnlyError();
-  }
-  putStoredValue(store, LOCAL_SAVE_WRITER_LEASE_KEY, JSON.stringify(lease), lease.heartbeatAt);
-  await done;
 }
 
 function nativeAuthorityLeaseFailureMessage(reason: string): string {
@@ -1286,17 +1314,7 @@ async function claimWriterLease(expectedPrevious?: Pick<LocalSaveWriterLease, "o
     publishWriterStatus({ role: "primary", writerId, fencingToken: 1, leaseExpiresAt: Number.MAX_SAFE_INTEGER, reason: "当前环境使用兼容存储后端" });
     return true;
   }
-  const attempt = await withBrowserCoordinationLock(async () => {
-    const previous = parseLocalSaveWriterLease(await readCoordinationValue(database!, LOCAL_SAVE_WRITER_LEASE_KEY));
-    if (expectedPrevious && (document.visibilityState === "hidden" || writerClosing ||
-      previous?.ownerId !== expectedPrevious.ownerId || previous.fencingToken !== expectedPrevious.fencingToken)) {
-      return { ok: false as const, previous };
-    }
-    if (!canClaimLocalSaveWriterLease(previous, writerId, now)) return { ok: false as const, previous };
-    const lease = createLocalSaveWriterLease(writerId, previous, now);
-    await writeLease(database!, lease, expectedPrevious);
-    return { ok: true as const, previous, lease };
-  });
+  const attempt = await withBrowserCoordinationLock(() => claimWriterLeaseInTransaction(database!, expectedPrevious));
   if (!attempt.acquired) {
     publishWriterStatus({
       role: "secondary",
@@ -1307,7 +1325,8 @@ async function claimWriterLease(expectedPrevious?: Pick<LocalSaveWriterLease, "o
     });
     return false;
   }
-  if (!attempt.value?.ok) {
+  const lease = attempt.value?.lease;
+  if (!lease) {
     const previous = attempt.value?.previous ?? parseLocalSaveWriterLease(await readCoordinationValue(database, LOCAL_SAVE_WRITER_LEASE_KEY));
     const current = parseLocalSaveWriterLease(await readCoordinationValue(database, LOCAL_SAVE_WRITER_LEASE_KEY));
     publishWriterStatus({
@@ -1319,7 +1338,6 @@ async function claimWriterLease(expectedPrevious?: Pick<LocalSaveWriterLease, "o
     });
     return false;
   }
-  const lease = attempt.value.lease;
   await reloadLocalSaveCache();
   publishWriterStatus({ role: "primary", writerId, fencingToken: lease.fencingToken, leaseExpiresAt: lease.expiresAt, reason: "当前标签页负责本地存档" });
   postCoordinationMessage({ schemaVersion: 1, type: "lease", writerId, sentAt: now, fencingToken: lease.fencingToken, leaseExpiresAt: lease.expiresAt });
@@ -1989,7 +2007,16 @@ export async function takeOverLocalSaveWriter(): Promise<boolean> {
     const store = transaction.objectStore(RECORD_STORE);
     const currentRecord = await requestResult(store.get(LOCAL_SAVE_WRITER_LEASE_KEY) as IDBRequest<StoredSaveRecord | undefined>);
     const current = parseLocalSaveWriterLease(currentRecord?.value);
-    const fencingToken = Math.max(writerStatus.fencingToken, current?.fencingToken ?? 0) + 1;
+    if (isLocalSaveNativeAuthorityLease(current)) {
+      await done;
+      return false;
+    }
+    const revisionFence = await readHighestLocalSaveRevisionFence(store);
+    const fencingToken = Math.max(writerStatus.fencingToken, current?.fencingToken ?? 0, revisionFence) + 1;
+    if (!Number.isSafeInteger(fencingToken)) {
+      await done;
+      return false;
+    }
     const lease: LocalSaveWriterLease = {
       schemaVersion: 1,
       ownerId: writerId,

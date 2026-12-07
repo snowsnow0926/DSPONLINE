@@ -42,8 +42,8 @@ async function openBarePage(page: Page): Promise<void> {
   await page.goto("/__authoritative_persistence_seed.html");
 }
 
-async function seedPrimary(page: Page, primary: ReturnType<typeof primaryFixture>): Promise<void> {
-  await page.evaluate(async ({ primary, leaseKey, saveKey }) => {
+async function seedPrimary(page: Page, primary: ReturnType<typeof primaryFixture>, leaseFence: number | null = 7): Promise<void> {
+  await page.evaluate(async ({ primary, leaseKey, saveKey, leaseFence }) => {
     const catalogKey = `dsp-idle-network.local-save.catalog.v1.${encodeURIComponent(saveKey)}`;
     const revisionKey = `dsp-idle-network.local-save-coordination.v1.revision.${encodeURIComponent(saveKey)}`;
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -62,13 +62,43 @@ async function seedPrimary(page: Page, primary: ReturnType<typeof primaryFixture
       store.put({ key: saveKey, value: primary.raw, updatedAt: now, bytes: new TextEncoder().encode(primary.raw).byteLength });
       store.put({ key: catalogKey, value: primary.catalogValue, updatedAt: now, bytes: primary.catalogValue.length });
       store.put({ key: revisionKey, value: primary.revisionValue, updatedAt: now, bytes: primary.revisionValue.length });
-      store.put({ key: leaseKey, value: JSON.stringify({ schemaVersion: 1, ownerId: "tab_recovery_test", fencingToken: 7, heartbeatAt: now - 60_000, expiresAt: now - 1 }), updatedAt: now, bytes: 100 });
+      if (leaseFence !== null) {
+        store.put({ key: leaseKey, value: JSON.stringify({ schemaVersion: 1, ownerId: "tab_recovery_test", fencingToken: leaseFence, heartbeatAt: now - 60_000, expiresAt: now - 1 }), updatedAt: now, bytes: 100 });
+      }
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
     db.close();
-  }, { primary, leaseKey: LOCAL_SAVE_WRITER_LEASE_KEY, saveKey: SAVE_KEY });
+  }, { primary, leaseKey: LOCAL_SAVE_WRITER_LEASE_KEY, saveKey: SAVE_KEY, leaseFence });
+}
+
+for (const [scenario, leaseFence] of [["missing", null], ["older", 1]] as const) {
+  test(`startup saves a verified primary after ${scenario} writer lease metadata`, async ({ page }) => {
+    await openBarePage(page);
+    const primary = primaryFixture(1_786_377_700_000, 8, "previous-primary");
+    await seedPrimary(page, primary, leaseFence);
+    const result = await page.evaluate(async ({ raw, saveKey }) => {
+      const storage = await import("/src/game/storage.ts");
+      const local = await import("/src/game/localSaveStore.ts");
+      await local.initializeLocalSaveStore();
+      const writer = local.getLocalSaveWriterStatus();
+      const previous = storage.inspectSave(raw);
+      if (!previous.valid || !previous.state) throw Error("Expected a valid stored primary");
+      const next = { ...previous.state, elapsedSeconds: 42 };
+      const saved = await storage.saveGameVerified(next, undefined, undefined, { preferWorkerProof: true });
+      const current = await local.readPersistedLocalSaveValue(saveKey);
+      return {
+        saved,
+        writerFence: writer.fencingToken,
+        revision: local.getPrimaryLocalSaveRevision("normal"),
+        backupMatches: await local.readPersistedLocalSaveValue(saveKey + ".backup") === raw,
+        elapsedSeconds: current ? storage.inspectSave(current).state?.elapsedSeconds : null,
+      };
+    }, { raw: primary.raw, saveKey: SAVE_KEY });
+    expect(result.saved, result.saved.message).toMatchObject({ success: true, backupSaved: true });
+    expect(result).toMatchObject({ writerFence: 8, revision: 9, backupMatches: true, elapsedSeconds: 42 });
+  });
 }
 
 test("bytes-only save Worker and persistence Worker atomically commit primary/catalog/revision and preserve backup", async ({ page }) => {
@@ -291,6 +321,7 @@ test("native authority lease fences prepared JS primary writes and hand-back doe
       writerFence: prepared.fence,
     });
     const afterAcquire = localStore.getLocalSaveWriterStatus();
+    const takeoverWhileNative = await localStore.takeOverLocalSaveWriter();
     const whileNative = await persistence.commitAuthoritativeSavePayloadInPersistenceWorker(prepared);
     const afterRelease = await localStore.releaseLocalSaveNativeAuthorityLease(nativeReceipt);
     // The persistence client returns ArrayBuffer ownership on controlled
@@ -317,6 +348,7 @@ test("native authority lease fences prepared JS primary writes and hand-back doe
       writer,
       nativeReceipt,
       afterAcquire,
+      takeoverWhileNative,
       whileNative: whileNative.result,
       afterRelease,
       afterHandBack: afterHandBack.result,
@@ -339,6 +371,7 @@ test("native authority lease fences prepared JS primary writes and hand-back doe
     },
   });
   expect(result.afterAcquire).toMatchObject({ role: "secondary" });
+  expect(result.takeoverWhileNative).toBe(false);
   expect(result.whileNative).toMatchObject({ ok: false, reason: "lease-lost" });
   expect(result.afterRelease).toMatchObject({
     role: "primary",

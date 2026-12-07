@@ -225,10 +225,12 @@ export function createLocalSaveWriterLease(
   writerId: string,
   previous: LocalSaveWriterLease | null,
   now = Date.now(),
+  revisionFence = 0,
 ): LocalSaveWriterLease {
-  const fencingToken = previous?.ownerId === writerId
-    ? previous.fencingToken
-    : Math.max(0, previous?.fencingToken ?? 0) + 1;
+  const previousFence = previous?.fencingToken ?? 0;
+  const fencingToken = previous?.ownerId === writerId && previousFence >= revisionFence
+    ? previousFence
+    : Math.max(previousFence, revisionFence) + 1;
   return {
     schemaVersion: 1,
     ownerId: writerId,

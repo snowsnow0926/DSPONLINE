@@ -1,6 +1,8 @@
 # 部署与运维手册
 
-> **2026-12-07 当前基线 1.3.18**。香港 Web current/previous 为 `1.3.18-264985f4da1d` / `1.3.17-f8de2e0811f3`，generation/proxy 为 71/202，运行 API 为 `api-1.3.0-4c8d0c13a714`。新上海下载 current/previous 为 `download-site-1.3.18-264985f4da1d` / `download-site-1.3.17-f8de2e0811f3`。上一稳定入口指向不可变的 1.3.17。公网缓存隔离、两端安装包整包回读及 API 健康通过。[正式发布及回退](./releases/1.3.18.md)
+> **2026-12-07 当前基线 1.3.19**。香港 Web current 为 `1.3.19-659675b26e16`，previous 为 `1.3.18-264985f4da1d`，generation 为 72，proxy generation 为 202。现役 API 为 `api-1.3.0-4c8d0c13a714`。上海下载 current 为 `download-site-1.3.19-659675b26e16`，previous 为 `download-site-1.3.18-264985f4da1d`。上一稳定入口指向不可变的 1.3.18。两节点各 12 次观察及公网 PWA 缓存隔离通过。[正式发布及回退](./releases/1.3.19.md)
+
+> **2026-12-07 1.3.18 发布基线**。香港 Web current/previous 为 `1.3.18-264985f4da1d` / `1.3.17-f8de2e0811f3`，generation/proxy 为 71/202，运行 API 为 `api-1.3.0-4c8d0c13a714`。新上海下载 current/previous 为 `download-site-1.3.18-264985f4da1d` / `download-site-1.3.17-f8de2e0811f3`。上一稳定入口指向不可变的 1.3.17。公网缓存隔离、两端安装包整包回读及 API 健康通过。[正式发布及回退](./releases/1.3.18.md)
 
 > **2026-12-05 1.3.17 发布基线**。当时香港 Web current/previous 为 `1.3.17-f8de2e0811f3` / `1.3.16-baff97282123`，generation/proxy 为 70/202，运行 API `api-1.3.0-4c8d0c13a714`。新上海下载 current/previous 为 `download-site-1.3.17-f8de2e0811f3` / `download-site-1.3.16-baff97282123`。上一稳定入口指向不可变 `1.3.16-baff97282123`。回退 Nginx 原件和下载备份见[正式发布记录](./releases/1.3.17.md)。
 

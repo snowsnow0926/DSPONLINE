@@ -8,15 +8,15 @@
 
 ## 当前正式版本
 
-香港网页于 2026-12-04 发布，Windows、Android 和客户端更新源于 2026-12-05 发布，日期均为北京时间。
+香港 Web/PWA、Windows、Android 和客户端稳定更新源均于北京时间 2026-12-07 发布。
 
 | 平台 | 正式版本 | 入口 |
 | --- | --- | --- |
-| Web / PWA | **1.3.18** | [在线游玩](https://dsponline.cn/) |
-| Windows x64 | **1.3.18** | [下载安装包](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.18-x64-setup.exe) |
-| Android 7+ | **1.3.18 / 1003018** | [下载 APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.18-1003018.apk) |
+| Web / PWA | **1.3.19** | [在线游玩](https://dsponline.cn/) |
+| Windows x64 | **1.3.19** | [下载安装包](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.19-x64-setup.exe) |
+| Android 7+ | **1.3.19 / 1003019** | [下载 APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.19-1003019.apk) |
 
-1.3.18 修复传送带首点误连导致的画布崩溃，并修正能量枢纽影响守恒纯挂机结算的问题。三端从 1.3.17 保档升级及 PWA 离线重开通过。[完整发布记录与回退](./docs/releases/1.3.18.md)
+1.3.19 修复本地写入租约缺失或落后导致存档无法打开的问题。三端从 1.3.18 保档升级及 PWA 离线重开通过。[完整发布记录与回退](./docs/releases/1.3.19.md)
 
 Windows 安装包当前为 `NotSigned`，Android 沿用长期发布证书。下载页提供 SHA-256 校验值；完整安装包信息见 [原生应用说明](./docs/NATIVE_APPLICATIONS.md)。
 

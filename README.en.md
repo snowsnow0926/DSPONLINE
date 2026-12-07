@@ -8,15 +8,15 @@ A 2D infinite-canvas idle factory game inspired by the production flow of Dyson 
 
 ## Current Releases
 
-The Hong Kong Web release went live on December 4, 2026. The Windows and Android installers and update feeds went live on December 5, China Standard Time.
+Hong Kong Web/PWA, Windows, Android, and both stable update feeds went live on December 7, 2026, China Standard Time.
 
 | Platform | Stable version | Get it |
 | --- | --- | --- |
-| Web / PWA | **1.3.18** | [Play online](https://dsponline.cn/) |
-| Windows x64 | **1.3.18** | [Download installer](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.18-x64-setup.exe) |
-| Android 7+ | **1.3.18 / 1003018** | [Download APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.18-1003018.apk) |
+| Web / PWA | **1.3.19** | [Play online](https://dsponline.cn/) |
+| Windows x64 | **1.3.19** | [Download installer](https://download.dsponline.cn/downloads/desktop/stable/dsp-idle-1.3.19-x64-setup.exe) |
+| Android 7+ | **1.3.19 / 1003019** | [Download APK](https://download.dsponline.cn/downloads/android/dsp-idle-1.3.19-1003019.apk) |
 
-Version 1.3.18 fixes a canvas crash when starting a belt connection and corrects energy exchanger accounting in conservation-mode pure idle. Upgrade tests preserved saves from 1.3.17 on all three platforms, and the PWA reopened offline. [Release record and rollback details](./docs/releases/1.3.18.md)
+Version 1.3.19 fixes an issue where a missing or outdated local write lease could prevent you from opening a save. Upgrade tests preserved saves from 1.3.18 on all three platforms, and the PWA reopened offline. [Release record and rollback details](./docs/releases/1.3.19.md)
 
 The Windows installer is currently `NotSigned`; Android retains its long-term release certificate. The download page provides SHA-256 checksums. Package details are in [Native Applications](./docs/NATIVE_APPLICATIONS.md).
 

@@ -2,6 +2,10 @@
 
 All notable player-facing changes are recorded here. Game-state migration versions are tracked separately from product versions.
 
+## [1.3.19] · 2026-12-07
+
+- 修复本地写入租约缺失或落后导致「继续游戏」或「下载并进入」报错。Web/PWA、Windows 与 Android 已完成保档升级验证。[发布记录与回退](./docs/releases/1.3.19.md)
+
 ## [1.3.18] · 2026-12-07
 
 - 首次点传送带端口只开启预览，确认目标后才连接和扣库存。修复误连附近设备导致画布崩溃的问题。

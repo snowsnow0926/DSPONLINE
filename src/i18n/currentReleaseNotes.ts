@@ -1,6 +1,6 @@
 import type { AppLocale } from "./locale";
 
-export const CURRENT_RELEASE_ID = "2026-12-07-v1.3.18";
+export const CURRENT_RELEASE_ID = "2026-12-07-v1.3.19";
 
 /** Keep the menu summary small; historical notes stay behind the dialog. */
 export function getCurrentReleaseNotes(locale: AppLocale) {
@@ -8,14 +8,14 @@ export function getCurrentReleaseNotes(locale: AppLocale) {
   return {
     id: CURRENT_RELEASE_ID,
     date: en ? "December 7, 2026" : "2026年12月7日",
-    version: "1.3.18",
-    title: en ? "Belt Connections and Energy Settlement" : "传送带连线与储能结算修复",
-    summary: en ? "Fixes a crash when starting a belt connection and corrects how Time Warp accounts for energy exchangers." : "修复点传送带端口后可能崩溃的问题，纠正时间扭曲对能量枢纽充放电的判断。",
+    version: "1.3.19",
+    title: en ? "Save Loading and Recovery Fix" : "存档载入与恢复修复",
+    summary: en ? "Fixes a local save error that could stop you from entering the factory after continuing a game or downloading a cloud save." : "修复继续游戏或下载云存档后，本地保存报错导致无法进入工厂的问题。",
     items: [
-      { id: "v1318-belt-preview", title: en ? "Port clicks open a preview safely" : "首点安全打开连线预览",
-        description: en ? "The first click opens a preview. Confirm the target to build the belt or increase its parallel lane count." : "首点只开启连线预览。确认目标后才建立线路或增加并联数量，避免误连附近的设备和重复选中报错。" },
-      { id: "v1318-storage-dispatch", title: en ? "Time Warp distinguishes charging and discharging" : "时间扭曲区分充电与放电",
-        description: en ? "Charging an accumulator keeps productive idle settlement running. Small factories can use bounded exact settlement while drawing finite stored power." : "给蓄电器充电时，守恒纯挂机可继续结算产出。小工厂实际使用有限储能时，可用有界精确结算覆盖供电变化。" },
+      { id: "v1319-save-lease", title: en ? "Recover missing or outdated local write permissions" : "自动恢复本地写入权限",
+        description: en ? "If the local write lease is missing or outdated, the game rebuilds it from the revisions already saved on the device." : "本地写入租约缺失或落后时，游戏会依据设备上已有的存档修订记录重建租约。" },
+      { id: "v1319-save-entry", title: en ? "Open and save your factory again" : "继续游戏与云档载入",
+        description: en ? "Continue from a local save or use Download and Enter as usual. Save integrity checks and backup protection still apply." : "通过「继续游戏」或「下载并进入」打开工厂后，即可继续保存。保存时仍会检查存档完整性并保留备份。" },
     ],
   } as const;
 }

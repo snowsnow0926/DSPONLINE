@@ -10,6 +10,7 @@ import { getReleaseNotes1314 } from "../i18n/releaseNotes1314";
 import { getReleaseNotes1315 } from "../i18n/releaseNotes1315";
 import { getReleaseNotes1316 } from "../i18n/releaseNotes1316";
 import { getReleaseNotes1317 } from "../i18n/releaseNotes1317";
+import { getReleaseNotes1318 } from "../i18n/releaseNotes1318";
 import { getReleaseNotes1312 } from "../i18n/releaseNotes1312";
 import { getReleaseNotes1311 } from "../i18n/releaseNotes1311";
 import { getReleaseNotes1310 } from "../i18n/releaseNotes1310";
@@ -210,6 +211,7 @@ export interface ReleaseNotesRecord {
 /** Static, offline-readable history. Keep entries small; only one page is rendered. */
 export const RELEASE_NOTES_HISTORY: readonly ReleaseNotesRecord[] = [
   CURRENT_RELEASE_NOTES,
+  getReleaseNotes1318("zh-CN"),
   getReleaseNotes1317("zh-CN"),
   getReleaseNotes1316("zh-CN"),
   getReleaseNotes1315("zh-CN"),
@@ -626,6 +628,7 @@ export function ReleaseNotesDialog({ open, onClose }: { open: boolean; onClose: 
   const selectedReleaseRecord = RELEASE_NOTES_HISTORY.find((release) => release.id === selectedReleaseId) ?? CURRENT_RELEASE_NOTES;
   const selectedRelease = selectedReleaseRecord.id === CURRENT_RELEASE_NOTES.id
     ? localizedCurrentRelease
+    : selectedReleaseRecord.version === "1.3.18" ? getReleaseNotes1318(locale)
     : selectedReleaseRecord.version === "1.3.17" ? getReleaseNotes1317(locale)
     : selectedReleaseRecord.version === "1.3.16" ? getReleaseNotes1316(locale)
     : selectedReleaseRecord.version === "1.3.15" ? getReleaseNotes1315(locale)

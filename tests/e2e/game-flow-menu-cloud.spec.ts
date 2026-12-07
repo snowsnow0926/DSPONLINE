@@ -9,7 +9,7 @@ async function installTestBootstrap(page: Page) {
   await page.addInitScript(() => {
     window.sessionStorage.setItem("dsp-idle-network.test-bypass-menu", "1");
     if (new URLSearchParams(window.location.search).get("releaseNotesTest") !== "1") {
-      window.localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-07-v1.3.18");
+      window.localStorage.setItem("dsp-idle-network.release-notes.seen.v1", "2026-12-07-v1.3.19");
     }
   });
 }
@@ -1604,15 +1604,16 @@ test("dated release notes appear once and remain available from both settings sc
 
   const releaseNotes = page.locator(".release-notes-dialog");
   await expect(releaseNotes).toBeVisible();
-  await expect(releaseNotes).toHaveAttribute("aria-label", "传送带连线与储能结算修复");
-  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.18");
+  await expect(releaseNotes).toHaveAttribute("aria-label", "存档载入与恢复修复");
+  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.19");
   await expect(releaseNotes.locator(".release-notes-scroll li")).toHaveCount(2);
-  await expect(releaseNotes).toContainText("首点安全打开连线预览");
-  await expect(releaseNotes).toContainText("时间扭曲区分充电与放电");
+  await expect(releaseNotes).toContainText("自动恢复本地写入权限");
+  await expect(releaseNotes).toContainText("继续游戏与云档载入");
 
   await releaseNotes.getByRole("button", { name: "查看历史版本" }).click();
   const releaseHistory = releaseNotes.getByRole("navigation", { name: "版本列表" });
   await expect(releaseHistory).toBeVisible();
+  await expect(releaseHistory.getByRole("button", { name: /1\.3\.18 · 传送带连线与储能结算修复/ })).toBeVisible();
   const historicalRelease = releaseHistory.getByRole("button", { name: /1\.0\.42 · 界面适配、存档恢复与规则更新/ });
   for (let pageIndex = 0; pageIndex < 20 && await historicalRelease.count() === 0; pageIndex += 1) {
     await releaseNotes.getByRole("button", { name: "下一页版本" }).click();
@@ -1634,8 +1635,8 @@ test("dated release notes appear once and remain available from both settings sc
   await page.screenshot({ path: "artifacts/qa/release-notes-2026-08-14-v142-history-1440.png", fullPage: true });
   await releaseNotes.getByRole("button", { name: "查看历史版本" }).click();
   await releaseNotes.getByRole("button", { name: "返回当前版本" }).click();
-  await expect(releaseNotes).toHaveAttribute("aria-label", "传送带连线与储能结算修复");
-  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.18");
+  await expect(releaseNotes).toHaveAttribute("aria-label", "存档载入与恢复修复");
+  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.19");
   await expect(releaseNotes.locator(".release-notes-scroll li")).toHaveCount(2);
   await page.screenshot({ path: "artifacts/qa/release-notes-2026-10-27-v132-1440.png", fullPage: true });
 
@@ -1674,7 +1675,7 @@ test("dated release notes appear once and remain available from both settings sc
 
   await releaseNotes.getByRole("button", { name: "我知道了" }).click();
   await expect(releaseNotes).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("dsp-idle-network.release-notes.seen.v1"))).toBe("2026-12-07-v1.3.18");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("dsp-idle-network.release-notes.seen.v1"))).toBe("2026-12-07-v1.3.19");
   await page.reload();
   await expect(releaseNotes).toHaveCount(0);
 
@@ -1682,8 +1683,8 @@ test("dated release notes appear once and remain available from both settings sc
   const releaseDate = getCurrentReleaseNotes("zh-CN").date;
   await page.getByRole("button", { name: `查看${releaseDate}版本更新记录` }).click();
   await expect(releaseNotes).toBeVisible();
-  await expect(releaseNotes).toHaveAttribute("aria-label", "传送带连线与储能结算修复");
-  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.18");
+  await expect(releaseNotes).toHaveAttribute("aria-label", "存档载入与恢复修复");
+  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.19");
   await expect(releaseNotes.locator(".release-notes-scroll li")).toHaveCount(2);
   await releaseNotes.getByLabel("关闭版本更新记录").click();
 
@@ -1694,8 +1695,8 @@ test("dated release notes appear once and remain available from both settings sc
   await expect(operations.getByRole("button", { name: "查看版本更新记录" })).toBeVisible();
   await operations.getByRole("button", { name: "查看版本更新记录" }).click();
   await expect(releaseNotes).toBeVisible();
-  await expect(releaseNotes).toHaveAttribute("aria-label", "传送带连线与储能结算修复");
-  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.18");
+  await expect(releaseNotes).toHaveAttribute("aria-label", "存档载入与恢复修复");
+  await expect(releaseNotes.locator(".release-notes-version strong")).toHaveText("1.3.19");
   await expect(releaseNotes.locator(".release-notes-scroll li")).toHaveCount(2);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect.poll(async () => releaseNotes.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

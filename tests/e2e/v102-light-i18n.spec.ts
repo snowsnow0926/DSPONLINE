@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { workflowTimeoutMs } from "./startup-timeout";
 import { selectSettingsCategory } from "./settings-helpers";
 
-const RELEASE_NOTE_ID = "2026-12-07-v1.3.18";
+const RELEASE_NOTE_ID = "2026-12-07-v1.3.19";
 
 async function seedEnglishFactory(page: Page, mobileUi: "legacy" | "next" = "next", lockedPlanets = false) {
   await page.addInitScript(({ releaseNoteId, mobileUi, lockedPlanets }) => {
@@ -134,16 +134,16 @@ test("English light release notes are localized and persist dismissal", async ({
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?menu=1&lang=en&releaseNotesTest=1");
-  const dialog = page.getByRole("dialog", { name: "Belt Connections and Energy Settlement" });
+  const dialog = page.getByRole("dialog", { name: "Save Loading and Recovery Fix" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("1.3.18");
-  await expect(dialog).toContainText("Port clicks open a preview safely");
-  await expect(dialog).toContainText("Time Warp distinguishes charging and discharging");
-  await expect(dialog).toContainText("Confirm the target to build the belt");
+  await expect(dialog).toContainText("1.3.19");
+  await expect(dialog).toContainText("Recover missing or outdated local write permissions");
+  await expect(dialog).toContainText("Open and save your factory again");
+  await expect(dialog).toContainText("the game rebuilds it from the revisions already saved on the device");
   expect(await visibleHanStrings(dialog)).toEqual([]);
   await dialog.getByRole("button", { name: "Got it" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("dsp-idle-network.release-notes.seen.v1"))).toBe("2026-12-07-v1.3.18");
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("dsp-idle-network.release-notes.seen.v1"))).toBe("2026-12-07-v1.3.19");
 });
 
 test("English light primary workspaces use opaque light surfaces", async ({ page }) => {

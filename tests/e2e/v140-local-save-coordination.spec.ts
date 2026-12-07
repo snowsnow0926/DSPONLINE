@@ -3,7 +3,7 @@ import { startupTimeoutMs, workflowTimeoutMs } from "./startup-timeout";
 import { selectSettingsCategory } from "./settings-helpers";
 
 const SAVE_KEY = "dsp-idle-network.save.v1";
-const RELEASE_NOTE_ID = "2026-12-07-v1.3.18";
+const RELEASE_NOTE_ID = "2026-12-07-v1.3.19";
 
 async function preparePage(page: Page, disableCoordinationApis = false) {
   await page.addInitScript(({ releaseNoteId, disable }) => {

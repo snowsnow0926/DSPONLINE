@@ -30,45 +30,46 @@ describe("release notes history", () => {
   });
 
   it("supports a small fixed page size without rendering the complete history", () => {
-    expect(getReleaseNotesPage(0, 3).map((entry) => entry.version)).toEqual(["1.3.18", "1.3.17", "1.3.16"]);
-    expect(getReleaseNotesPage(19, 2).map((entry) => entry.version)).toEqual(["1.0.42", "1.0.41"]);
-    expect(getReleaseNotesPage(20, 2).map((entry) => entry.version)).toEqual(["1.0.40", "1.0.39"]);
-    expect(getReleaseNotesPage(21, 2).map((entry) => entry.version)).toEqual(["1.0.38", "1.0.37"]);
-    expect(getReleaseNotesPage(22, 2).map((entry) => entry.version)).toEqual(["1.0.36", "1.0.35"]);
-    expect(getReleaseNotesPage(23, 2).map((entry) => entry.version)).toEqual(["1.0.34", "1.0.33"]);
+    expect(getReleaseNotesPage(0, 3).map((entry) => entry.version)).toEqual(["1.3.19", "1.3.18", "1.3.17"]);
+    expect(getReleaseNotesPage(19, 2).map((entry) => entry.version)).toEqual(["1.0.43", "1.0.42"]);
+    expect(getReleaseNotesPage(20, 2).map((entry) => entry.version)).toEqual(["1.0.41", "1.0.40"]);
+    expect(getReleaseNotesPage(21, 2).map((entry) => entry.version)).toEqual(["1.0.39", "1.0.38"]);
+    expect(getReleaseNotesPage(22, 2).map((entry) => entry.version)).toEqual(["1.0.37", "1.0.36"]);
+    expect(getReleaseNotesPage(23, 2).map((entry) => entry.version)).toEqual(["1.0.35", "1.0.34"]);
   });
 
   it("maps direct page jumps and historical details to the same page", () => {
-    expect(getReleaseNotesPageCount()).toBe(27);
+    expect(getReleaseNotesPageCount()).toBe(28);
     expect(getReleaseNotesPageForRelease("2026-08-14-v1.0.43")).toBe(12);
-    expect(getReleaseNotesPageForRelease("2026-08-14-v1.0.42")).toBe(12);
+    expect(getReleaseNotesPageForRelease("2026-08-14-v1.0.42")).toBe(13);
     expect(getReleaseNotesPageForRelease("2026-08-13-v1.0.41")).toBe(13);
     expect(getReleaseNotesPageForRelease("2026-08-13-v1.0.40")).toBe(13);
-    expect(getReleaseNotesPageForRelease("2026-08-11-v1.0.39")).toBe(13);
+    expect(getReleaseNotesPageForRelease("2026-08-11-v1.0.39")).toBe(14);
     expect(getReleaseNotesPageForRelease("2026-08-11-v1.0.38")).toBe(14);
     expect(getReleaseNotesPageForRelease("2026-08-10-v1.0.37")).toBe(14);
-    expect(getReleaseNotesPageForRelease("2026-08-10-v1.0.36")).toBe(14);
+    expect(getReleaseNotesPageForRelease("2026-08-10-v1.0.36")).toBe(15);
     expect(getReleaseNotesPageForRelease("2026-08-09-v1.0.35")).toBe(15);
-    expect(getReleaseNotesPageForRelease("2026-08-07-v1.0.33")).toBe(15);
+    expect(getReleaseNotesPageForRelease("2026-08-07-v1.0.33")).toBe(16);
     expect(getReleaseNotesPageForRelease("2026-08-07-v1.0.32")).toBe(16);
     expect(getReleaseNotesPageForRelease("2026-08-06-v1.0.31")).toBe(16);
-    expect(getReleaseNotesPageForRelease("2026-08-03-v1.0.24")).toBe(18);
+    expect(getReleaseNotesPageForRelease("2026-08-03-v1.0.24")).toBe(19);
     expect(getReleaseNotesPageForRelease("missing-release")).toBeNull();
   });
 
   it("serves the current release from stable locale keys", () => {
     const chinese = getCurrentReleaseNotes("zh-CN");
     const english = getCurrentReleaseNotes("en");
-    expect(chinese).toMatchObject({ id: CURRENT_RELEASE_NOTES.id, version: "1.3.18" });
-    expect(english).toMatchObject({ id: CURRENT_RELEASE_NOTES.id, version: "1.3.18" });
+    expect(chinese).toMatchObject({ id: CURRENT_RELEASE_NOTES.id, version: "1.3.19" });
+    expect(english).toMatchObject({ id: CURRENT_RELEASE_NOTES.id, version: "1.3.19" });
     expect(chinese.items).toHaveLength(2);
     expect(chinese.items.map((item) => item.id)).toEqual(expect.arrayContaining([
-      "v1318-belt-preview",
-      "v1318-storage-dispatch",
+      "v1319-save-lease",
+      "v1319-save-entry",
     ]));
     expect(english.items.map((item) => item.id)).toEqual(chinese.items.map((item) => item.id));
     expect(getEagerCurrentReleaseNotes("zh-CN").items.map((item) => item.id)).toEqual(chinese.items.map((item) => item.id));
-    expect(english.items[0].description).toContain("The first click opens a preview");
+    expect(english.items[0].description).toContain("local write lease is missing or outdated");
+    expect(RELEASE_NOTES_HISTORY.filter((entry) => entry.version === "1.3.18")).toHaveLength(1);
     expect(RELEASE_NOTES_HISTORY.filter((entry) => entry.version === "1.3.17")).toHaveLength(1);
     expect(getReleaseNotes1316("en")).toMatchObject({ id: "2026-11-19-v1.3.16", version: "1.3.16" });
     expect(getReleaseNotes1316("zh-CN").items).toHaveLength(3);
